@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/metaneutrons/devknx/compare/v0.5.0...v0.5.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** update the lockfile to clear the serde_json advisories and the yanked crates ([#117](https://github.com/metaneutrons/devknx/issues/117)) ([a976918](https://github.com/metaneutrons/devknx/commit/a9769189299b24859ebf5f5d4ca7f6f9ade81c8d))
+
 ## [0.5.0](https://github.com/metaneutrons/devknx/compare/v0.4.1...v0.5.0) (2026-10-15)
 
 

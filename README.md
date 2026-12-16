@@ -547,4 +547,6 @@ cargo deny check
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the commit convention and local hooks.
 Report vulnerabilities through [private vulnerability reporting](https://github.com/metaneutrons/devknx/security/advisories/new), not a public issue.
 
-devknx is licensed under [GPL-3.0-only](LICENSE).
+devknx is licensed under [GPL-3.0-only](LICENSE). Contributions are licensed
+under Apache-2.0 through the [Contribution Licence](CONTRIBUTION-LICENSE.md).
+See the [contribution guide](CONTRIBUTING.md) for the acceptance process.

@@ -61,8 +61,7 @@ write access. The App key itself can mint tokens for other repositories in its
 existing installations, so its custody remains security-critical. `release`
 accepts only `v*` tags and holds Apple signing/notary credentials, the AUR SSH key, and
 the dedicated Homebrew and central-archive App keys. `release-sparkle` accepts
-only `v*` tags and holds the app-specific Sparkle key and bucket-scoped R2
-credentials. The first stable release
+only `v*` tags and holds the app-specific Sparkle key. The first stable release
 and the subsequent KnxMonitor deprecation require Fabian's separate release
 instruction. Static checks and PR packaging runs cover only the non-publishing
 path. Local macOS visual checks cover the connection workflow, capture layout,

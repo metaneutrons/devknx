@@ -661,7 +661,7 @@ jobs:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
           private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
           owner: metaneutrons
-          repositories: apt-archive
+          repositories: release-hub
           permission-actions: write
           permission-contents: read
       - name: APT dispatch app reaches only its repository
@@ -670,8 +670,8 @@ jobs:
         run: |
           set -euo pipefail
           repos=$(gh api installation/repositories --jq '[.repositories[].full_name] | sort')
-          test "$repos" = '["metaneutrons/apt-archive"]'
-          gh api repos/metaneutrons/apt-archive/actions/workflows/publish.yml >/dev/null
+          test "$repos" = '["metaneutrons/release-hub"]'
+          gh api repos/metaneutrons/release-hub/actions/workflows/publish.yml >/dev/null
 
   sparkle-preflight:
     name: Sparkle channel is writable before GitHub staging
@@ -1042,7 +1042,7 @@ jobs:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
           private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
           owner: metaneutrons
-          repositories: apt-archive
+          repositories: release-hub
           permission-actions: write
           permission-contents: read
       - name: Dispatch after stable promotion only
@@ -1050,7 +1050,7 @@ jobs:
           GH_TOKEN: ${{ steps.apt-token.outputs.token }}
         run: |
           set -euo pipefail
-          gh workflow run publish.yml --repo metaneutrons/apt-archive \
+          gh workflow run publish.yml --repo metaneutrons/release-hub \
             --ref main -f domain=metaneutrons.cc -f project=devknx
 
   verify-apt:

@@ -50,7 +50,7 @@ Homebrew formula/cask through a checked tap PR, publishes both AUR recipes
 through pinned SSH, verifies public bytes and package versions, and only then
 promotes the unchanged GitHub release to `latest`. The project holds no APT
 signing or object-store key: after promotion it dispatches the central
-`apt-archive` workflow and reads the signed APT client path back on amd64
+`release-hub` workflow and reads the signed APT client path back on amd64
 and arm64. A failed APT read-back leaves the previous index in service; it
 cannot roll back a GitHub release already promoted.
 

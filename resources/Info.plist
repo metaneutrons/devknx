@@ -27,7 +27,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>SUFeedURL</key>
-    <string>https://devknx.metaneutrons.cc/appcast.xml</string>
+    <string>https://updates.metaneutrons.cc/devknx/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>+MmdAm0kxYH9kJQdOMHIOpzexBiZuqXHMWO6rts7qAs=</string>
     <key>SUEnableAutomaticChecks</key>

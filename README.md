@@ -489,7 +489,7 @@ On macOS ARM64, `scripts/build-macos-app.sh` (requires `jq`) assembles an **unsi
 local unsigned builds are not equivalent to those downloads. The app requires
 macOS 12 or newer and provides a native **Check for
 Updates…** menu item. Sparkle uses a separately signed update archive and the
-feed at [`devknx.metaneutrons.cc/appcast.xml`](https://devknx.metaneutrons.cc/appcast.xml);
+feed at [`updates.metaneutrons.cc/devknx/appcast.xml`](https://updates.metaneutrons.cc/devknx/appcast.xml);
 the CLI package remains a separate Homebrew formula. The
 [update and signing procedure](docs/sparkle-updates.md)
 documents the release boundary.
@@ -547,4 +547,6 @@ cargo deny check
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the commit convention and local hooks.
 Report vulnerabilities through [private vulnerability reporting](https://github.com/metaneutrons/devknx/security/advisories/new), not a public issue.
 
-devknx is licensed under [GPL-3.0-only](LICENSE).
+devknx is licensed under [GPL-3.0-only](LICENSE). Contributions are licensed
+under Apache-2.0 through the [Contribution Licence](CONTRIBUTION-LICENSE.md).
+See the [contribution guide](CONTRIBUTING.md) for the acceptance process.

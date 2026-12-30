@@ -39,30 +39,29 @@ release-please merges a version/changelog pull request. It reuses the
 candidate builds, signs the ARM64 app with Developer ID, submits it for Apple
 notarization, staples it, and tests the distributed ZIP with Gatekeeper. The
 pipeline then creates SPDX SBOMs, keyless cosign bundles and GitHub provenance
-for each of the eleven payloads; it generates and attests four channel
+for each of the eleven payloads; it generates and attests six channel
 definitions and checks the exact release inventory before staging anything.
 The `SHA256SUMS` file covers every other asset and is itself attested.
 
 The release initially becomes a GitHub prerelease, never `latest`. The
 pipeline installs candidate Debian, Homebrew and both AUR packages before
-staging. For a stable tag, channel preflight must also pass. It publishes the
-Homebrew formula/cask through a checked tap PR, publishes both AUR recipes
-through pinned SSH, verifies public bytes and package versions, and only then
-promotes the unchanged GitHub release to `latest`. The project holds no APT
-signing or object-store key: after promotion it dispatches the central
-`apt-archive` workflow and reads the signed APT client path back on amd64
-and arm64. A failed APT read-back leaves the previous index in service; it
-cannot roll back a GitHub release already promoted.
+staging. For a stable tag, channel preflight must also pass. It then promotes
+the unchanged GitHub release to `latest` and asks the central `release-hub` to
+publish it to Homebrew, both AUR packages, APT and the app's update feed. The
+project holds no key of any channel. Each request job waits until the public
+channel serves exactly the released bytes: formula and cask in the tap, PKGBUILD
+and .SRCINFO in the AUR, the signed APT client path on amd64 and arm64, and the
+feed. A failed channel keeps its previous version and is repeated by rerunning
+its job; it cannot roll back a GitHub release already promoted.
 
 GitHub has three isolated environments. `release-please` accepts only
 `main` and holds the shared Release Please App key; the workflow requests an
 installation token limited to `devknx` with only Contents and Pull Requests
 write access. The App key itself can mint tokens for other repositories in its
 existing installations, so its custody remains security-critical. `release`
-accepts only `v*` tags and holds Apple signing/notary credentials, the AUR SSH key, and
-the dedicated Homebrew and central-archive App keys. `release-sparkle` accepts
-only `v*` tags and holds the app-specific Sparkle key and bucket-scoped R2
-credentials. The first stable release
+accepts only `v*` tags and holds Apple signing/notary credentials and the key of
+the App that may start the workflows of `release-hub`. `release-sparkle` accepts
+only `v*` tags and holds the app-specific Sparkle key. The first stable release
 and the subsequent KnxMonitor deprecation require Fabian's separate release
 instruction. Static checks and PR packaging runs cover only the non-publishing
 path. Local macOS visual checks cover the connection workflow, capture layout,

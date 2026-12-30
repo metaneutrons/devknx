@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/metaneutrons/devknx/compare/v0.6.1...v0.6.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **release:** verify GitHub downloads and both Sparkle feed URLs ([#131](https://github.com/metaneutrons/devknx/issues/131)) ([b82a286](https://github.com/metaneutrons/devknx/commit/b82a286e1513d0b4a92e6720b80c569014884c55))
+
 ## [0.6.1](https://github.com/metaneutrons/devknx/compare/v0.6.0...v0.6.1) (2026-12-30)
 
 

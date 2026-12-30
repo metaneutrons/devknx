@@ -99,8 +99,7 @@ pub async fn run(
     let mut adapter = McpServer::with_write_addresses(database, allowed_write_addresses)
         .with_notice(crate::control::ControlClient::build_warning().await);
     adapter.selected_endpoint = selected_endpoint;
-    let service = adapter.serve(stdio()).await?;
-    service.waiting().await?;
+    adapter.serve(stdio()).await?.waiting().await?;
     Ok(())
 }
 
@@ -768,8 +767,12 @@ impl ServerHandler for McpServer {
         request: rmcp::model::CallToolRequestParams,
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
-        let call = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        let mut response = self.tool_router.call(call).await?;
+        let mut response = self
+            .tool_router
+            .call(rmcp::handler::server::tool::ToolCallContext::new(
+                self, request, context,
+            ))
+            .await?;
         self.deliver_notice(&mut response);
         Ok(response)
     }

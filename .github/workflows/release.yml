@@ -442,7 +442,7 @@ jobs:
         with:
           name: final-candidate
           path: candidate
-      - uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+      - uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
         with:
           core: false
           cask: false
@@ -661,7 +661,7 @@ jobs:
             fi
           done
           exit "$status"
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
@@ -783,7 +783,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
@@ -837,7 +837,7 @@ jobs:
       PACKAGE: ${{ matrix.package }}
       TAG: ${{ needs.metadata.outputs.tag }}
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
@@ -877,7 +877,7 @@ jobs:
     environment: release
     timeout-minutes: 45
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
@@ -925,7 +925,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment: release
     steps:
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: hub-token
         with:
           client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}

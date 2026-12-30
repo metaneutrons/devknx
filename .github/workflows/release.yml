@@ -74,12 +74,14 @@ jobs:
   macos-app:
     name: Sign, notarize and staple the ARM64 app
     needs: [metadata, build]
-    runs-on: macos-15
+    runs-on: xcode-27
     environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Select stable Xcode and verify the iOS SDK
+        run: bash scripts/release/select-xcode.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: candidate-aarch64-apple-darwin
@@ -197,12 +199,14 @@ jobs:
   sign-update:
     name: Sign the notarized app for installed copies
     needs: [metadata, macos-app]
-    runs-on: macos-15
+    runs-on: xcode-27
     environment: release-sparkle
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Select stable Xcode and verify the iOS SDK
+        run: bash scripts/release/select-xcode.sh
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -433,11 +437,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [xcode-27, ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Select stable Xcode and verify the iOS SDK
+        if: runner.os == 'macOS'
+        run: bash scripts/release/select-xcode.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: final-candidate

@@ -13,9 +13,11 @@ the dedicated Sparkle Ed25519 key, verifies the signature against the app's
 release as `<archive>.edsig`.
 
 After promotion `request-sparkle` asks the hub to announce the version. The hub
-checks attestation, signature and app itself, uploads the archive under a name
-that is never overwritten and replaces the feed last. The job then waits until
-the public feed names this archive with this signature and compares the bytes.
+checks the attestation, signature and app, then compares the public GitHub
+release asset with the verified bytes. Only the feed is written to R2.
+The job checks both feed addresses, the exact versioned GitHub URL and
+signature, and the download after redirects. Keep published assets available
+at their original URLs for clients with cached feeds.
 A failed request is repeated by rerunning the job.
 
 Versions up to 0.5.x read `https://devknx.metaneutrons.cc/appcast.xml`. That

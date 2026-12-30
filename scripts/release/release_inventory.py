@@ -17,6 +17,8 @@ DEFINITIONS = (
     "devknx-app.rb",
     "devknx.PKGBUILD",
     "devknx-bin.PKGBUILD",
+    "devknx.SRCINFO",
+    "devknx-bin.SRCINFO",
 )
 
 
@@ -41,6 +43,8 @@ def expected(tag: str, *, complete: bool) -> set[str]:
     for name in names:
         result.update((f"{name}.spdx.json", f"{name}.sigstore.json"))
     if complete:
+        # What installed apps check before they accept the update.
+        result.add(f"devknx-{tag}-aarch64-apple-darwin.app.zip.edsig")
         for name in DEFINITIONS:
             result.update((name, f"{name}.sigstore.json"))
         result.add("SHA256SUMS")

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/metaneutrons/devknx/compare/v0.5.0...v0.6.0) (2026-12-30)
+
+
+### Features
+
+* **macos:** receive app updates through the shared update site ([#128](https://github.com/metaneutrons/devknx/issues/128)) ([bf2ba86](https://github.com/metaneutrons/devknx/commit/bf2ba86a7909af9f8b61a6cdabfea368c5b53292))
+
+
+### Bug Fixes
+
+* **deps:** update the lockfile to clear the serde_json advisories and the yanked crates ([#117](https://github.com/metaneutrons/devknx/issues/117)) ([a976918](https://github.com/metaneutrons/devknx/commit/a9769189299b24859ebf5f5d4ca7f6f9ade81c8d))
+
 ## [0.5.0](https://github.com/metaneutrons/devknx/compare/v0.4.1...v0.5.0) (2026-10-15)
 
 

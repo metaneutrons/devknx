@@ -185,9 +185,11 @@ jobs:
   package-macos:
     name: Package macOS ARM64
     needs: package-tests
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Select stable Xcode and verify the iOS SDK
+        run: bash scripts/release/select-xcode.sh
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

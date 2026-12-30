@@ -17,6 +17,8 @@ DEFINITIONS = (
     "devknx-app.rb",
     "devknx.PKGBUILD",
     "devknx-bin.PKGBUILD",
+    "devknx.SRCINFO",
+    "devknx-bin.SRCINFO",
 )
 
 

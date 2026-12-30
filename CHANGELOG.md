@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/metaneutrons/devknx/compare/v0.6.0...v0.6.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **release:** publish Homebrew and AUR packages through the release hub ([#129](https://github.com/metaneutrons/devknx/issues/129)) ([eba8562](https://github.com/metaneutrons/devknx/commit/eba8562794e0acb75284b40974628d5e9c823c84))
+
 ## [0.6.0](https://github.com/metaneutrons/devknx/compare/v0.5.0...v0.6.0) (2026-12-30)
 
 

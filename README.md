@@ -489,7 +489,7 @@ On macOS ARM64, `scripts/build-macos-app.sh` (requires `jq`) assembles an **unsi
 local unsigned builds are not equivalent to those downloads. The app requires
 macOS 12 or newer and provides a native **Check for
 Updates…** menu item. Sparkle uses a separately signed update archive and the
-feed at [`devknx.metaneutrons.cc/appcast.xml`](https://devknx.metaneutrons.cc/appcast.xml);
+feed at [`updates.metaneutrons.cc/devknx/appcast.xml`](https://updates.metaneutrons.cc/devknx/appcast.xml);
 the CLI package remains a separate Homebrew formula. The
 [update and signing procedure](docs/sparkle-updates.md)
 documents the release boundary.

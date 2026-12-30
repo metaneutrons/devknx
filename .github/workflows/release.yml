@@ -901,11 +901,15 @@ jobs:
           set -euo pipefail
           app="devknx-$TAG-aarch64-apple-darwin.app.zip"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$app" --pattern "$app.edsig"
-          url="https://updates.metaneutrons.cc/devknx/$app"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$app"
           for attempt in {1..60}; do
-            feed=$(curl --fail --silent --max-time 30 https://updates.metaneutrons.cc/devknx/appcast.xml || true)
-            if grep -Fq "url=\"$url\"" <<< "$feed" && grep -Fq "edSignature=\"$(cat "$app.edsig")\"" <<< "$feed"; then
-              curl --fail --silent --show-error --max-time 120 --output public.zip "$url"
+            if curl --fail --silent --max-time 30 https://updates.metaneutrons.cc/devknx/appcast.xml --output feed.xml &&
+              grep -Fq "url=\"$url\"" feed.xml && grep -Fq "edSignature=\"$(cat "$app.edsig")\"" feed.xml; then
+              curl --fail --location --proto '=https' --silent --show-error --retry 3 --max-time 120 \
+                --output public.zip "$url"
+              curl --fail --location --proto '=https' --silent --show-error --retry 3 --max-time 30 \
+                https://devknx.metaneutrons.cc/appcast.xml --output legacy.xml
+              cmp -s legacy.xml feed.xml || { sleep 5; continue; }
               cmp public.zip "$app"
               echo "::notice::the feed announces $TAG with the released bytes"
               exit 0

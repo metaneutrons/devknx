@@ -233,7 +233,13 @@ extension Traffic {
     }
   }
   var project: [GroupObject] {
-    var items = m.groups
+    // Imported project values are descriptions. Only demo groups contain raw readings.
+    var items = m.groups.map { group in
+      guard m.demo else { return group }
+      return GroupObject(
+        name: group.name, address: group.address,
+        value: Telegram.displayValue(group.value, dpt: group.dpt), dpt: group.dpt)
+    }
     var known = Set(items.map(\.address))
     for row in m.rows.reversed() where known.insert(row.destination).inserted {
       items.append(
@@ -334,11 +340,15 @@ extension Traffic {
               m.query = g.address
               panel = nil
             } label: {
-              VStack(alignment: .leading) {
-                Text(m.named(g.name.isEmpty ? g.address : g.name)).font(.headline)
-                Text(g.address + "  " + g.dpt + "  " + g.value).font(.caption).foregroundStyle(
-                  .secondary)
-              }
+              HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                  Text(m.named(g.name.isEmpty ? g.address : g.name)).font(.headline)
+                  Text(g.address + "  " + g.dpt).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Text(g.value).monospacedDigit().multilineTextAlignment(.trailing)
+                  .foregroundStyle(.primary)
+              }.padding(.vertical, 4).contentShape(Rectangle())
             }.buttonStyle(.plain)
           }.frame(minHeight: 240)
         case .erase:

@@ -145,13 +145,15 @@ struct Traffic: View {
         ).padding(6)
       }
       Divider()
-      HStack(spacing: 0) {
-        feed
-        if wide && details {
-          Divider()
-          inspector.frame(minWidth: 195, idealWidth: 260, maxWidth: 310)
+      #if os(iOS)
+        if wide {
+          GeometryReader { proxy in tabletMonitor(proxy.size) }
+        } else {
+          feed
         }
-      }
+      #else
+        splitMonitor
+      #endif
     }
     .navigationTitle(m.session.hasPrefix("direct-") ? URL(string: m.endpoint)?.host ?? m.title : m.title)
     .monitorChange(of: m.rows.last?.id) { _ in
@@ -241,6 +243,99 @@ struct Traffic: View {
     .sheet(isPresented: $m.showWrite) { CommandForm(write: true) }
     .sheet(isPresented: $m.showRead) { CommandForm(write: false) }
   }
+
+  private var splitMonitor: some View {
+    HStack(spacing: 0) {
+      feed
+      if wide && details {
+        Divider()
+        inspector.frame(minWidth: 195, idealWidth: 260, maxWidth: 310)
+      }
+    }
+  }
+
+  #if os(iOS)
+    @AppStorage("monitor.groupOverview") private var showOverview = true
+
+    private var recentGroups: [Telegram] {
+      var seen = Set<String>()
+      var result: [Telegram] = []
+      for row in m.rows.reversed() where row.enrichment.value != nil {
+        if seen.insert(row.destination).inserted { result.append(row) }
+        if result.count == 6 { break }
+      }
+      return result.sorted { $0.destination.localizedStandardCompare($1.destination) == .orderedAscending }
+    }
+
+    private func tabletMonitor(_ size: CGSize) -> some View {
+      let portrait = size.height > size.width
+      let columns = portrait ? 2 : 3
+      let groups = recentGroups
+      let rows = (groups.count + columns - 1) / columns
+      return VStack(spacing: 0) {
+        splitMonitor
+        if size.height >= 610 && m.scope == "poll" && m.query.isEmpty && !groups.isEmpty {
+          Divider()
+          VStack(spacing: 12) {
+            HStack {
+              Button { showOverview.toggle() } label: {
+                Label("Group addresses", systemImage: showOverview ? "chevron.down" : "chevron.right")
+                  .font(.headline).foregroundStyle(.primary)
+              }.buttonStyle(.plain)
+              Spacer()
+              Button { act("groups") } label: {
+                Label("Group addresses…", systemImage: "list.bullet").labelStyle(.iconOnly)
+                  .frame(minWidth: 44, minHeight: 44)
+              }.accessibilityIdentifier("all-groups")
+            }
+            if showOverview {
+              ScrollView {
+                LazyVGrid(
+                  columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns),
+                  spacing: 12
+                ) {
+                  ForEach(groups, id: \.destination) { row in
+                    groupButton(row)
+                  }
+                }
+              }
+              .frame(maxHeight: min(size.height * 0.34, CGFloat(rows) * 132))
+            }
+          }
+          .padding(.horizontal, 18).padding(.bottom, showOverview ? 16 : 0)
+          .background(Color(uiColor: .systemGroupedBackground))
+        }
+      }
+    }
+
+    private func groupButton(_ row: Telegram) -> some View {
+      Button {
+        m.selection = row
+        details = true
+        scrollID = row.id
+      } label: {
+        VStack(alignment: .leading, spacing: 8) {
+          HStack {
+            Image(systemName: row.symbol).foregroundStyle(tint(row))
+            Text(m.named(row.title)).font(.headline).lineLimit(2)
+          }
+          Text(row.reading).font(.title2.bold()).monospacedDigit().lineLimit(2)
+          HStack {
+            Text(row.destination)
+            Spacer()
+            Text(row.date, style: .time)
+          }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+          if details && m.selection?.id == row.id {
+            RoundedRectangle(cornerRadius: 16).strokeBorder(Color.accentColor, lineWidth: 2)
+          }
+        }
+      }.buttonStyle(.plain).accessibilityIdentifier("group-" + row.destination)
+    }
+  #endif
 
   var feed: some View {
     let items = filtered

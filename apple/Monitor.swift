@@ -47,14 +47,18 @@ struct Telegram: Identifiable, Decodable, Hashable {
   }
   var reading: String {
     guard let value = enrichment.value else { return serviceName }
-    switch enrichment.dpts.first {
+    return Self.displayValue(value, dpt: enrichment.dpts.first)
+  }
+
+  static func displayValue(_ value: String, dpt: String?) -> String {
+    switch dpt {
     case "1.001", "DPT-1-1":
       if ["true", "1", "On"].contains(value) { return String(localized: "On") }
       if ["false", "0", "Off"].contains(value) { return String(localized: "Off") }
     case "9.001", "DPT-9-1":
-      if let n = Double(value) { return n.formatted(.number.precision(.fractionLength(1))) + " °C" }
+      if let n = Double(value), n.isFinite { return n.formatted(.number.precision(.fractionLength(1))) + " °C" }
     case "5.001", "DPT-5-1":
-      if let n = Double(value) {
+      if let n = Double(value), n.isFinite {
         return n.formatted(.number.precision(.fractionLength(0...1))) + " %"
       }
     default: break

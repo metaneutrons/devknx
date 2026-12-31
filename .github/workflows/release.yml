@@ -30,6 +30,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify native app versions
+        run: python3 scripts/release/check-apple-version.py
       - name: Tag, commit and manifests agree
         id: identity
         env:
@@ -93,8 +95,12 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           ditto -x -k "unsigned/devknx-$TAG-aarch64-apple-darwin.app.zip" dist
+          test -s dist/devknx.app/Contents/Resources/LICENSE
           test -s dist/devknx.app/Contents/Resources/THIRD-PARTY-NOTICES.md
           test -s dist/devknx.app/Contents/Resources/licenses/OFL-1.1.txt
+          test -s dist/devknx.app/Contents/Resources/licenses/Inter-OFL.txt
+          test -s dist/devknx.app/Contents/Resources/licenses/InterMono-OFL.txt
+          test -s dist/devknx.app/Contents/Resources/licenses/THIRD-PARTY-LICENSES.txt
       - name: Import Developer ID in a throwaway keychain
         env:
           CERT_P12: ${{ secrets.APPLE_CERT_P12_BASE64 }}
@@ -490,6 +496,12 @@ jobs:
           brew test "$tap/devknx"
           command -v devknx
           devknx --version | grep -Fx "devknx $VERSION"
+          documentation_root="$(brew --prefix devknx)/share/doc/devknx"
+          test -s "$documentation_root/LICENSE"
+          test -s "$documentation_root/THIRD-PARTY-NOTICES.md"
+          for notice in Inter-OFL.txt InterMono-OFL.txt THIRD-PARTY-LICENSES.txt; do
+            test -s "$documentation_root/licenses/$notice"
+          done
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends xvfb xauth
@@ -506,6 +518,9 @@ jobs:
             xcrun stapler validate "$app"
             spctl --assess --type execute -vv "$app"
             "$app/Contents/MacOS/devknx" --version | grep -Fx "devknx $VERSION"
+            for notice in Inter-OFL.txt InterMono-OFL.txt THIRD-PARTY-LICENSES.txt; do
+              test -s "$app/Contents/Resources/licenses/$notice"
+            done
             "$app/Contents/MacOS/devknx" gui --smoke
             test "$(command -v devknx)" != "$app/Contents/MacOS/devknx"
           fi
@@ -566,7 +581,9 @@ jobs:
           mkdir -p /tmp/archive
           tar -xzf "candidate/$archive" -C /tmp/archive
           cmp "/tmp/archive/devknx-$TAG-${{ matrix.target }}/devknx" /usr/bin/devknx
-          test -s /usr/share/licenses/devknx-bin/OFL-1.1.txt
+          for notice in LICENSE THIRD-PARTY-NOTICES.md Inter-OFL.txt InterMono-OFL.txt THIRD-PARTY-LICENSES.txt; do
+            test -s "/usr/share/licenses/devknx-bin/$notice"
+          done
           pacman -S --noconfirm --needed --disable-sandbox xorg-server-xvfb xorg-xauth
           bash scripts/release/qualify-linux-gui.sh "$(command -v devknx)"
 
@@ -626,7 +643,9 @@ jobs:
           if grep -q ' E: ' "$work/namcap.txt"; then exit 1; fi
           pacman -U --noconfirm "${packages[0]}"
           devknx --version | grep -Fx "devknx $VERSION"
-          test -s /usr/share/licenses/devknx/OFL-1.1.txt
+          for notice in LICENSE THIRD-PARTY-NOTICES.md Inter-OFL.txt InterMono-OFL.txt THIRD-PARTY-LICENSES.txt; do
+            test -s "/usr/share/licenses/devknx/$notice"
+          done
           pacman -S --noconfirm --needed --disable-sandbox xorg-server-xvfb xorg-xauth
           bash scripts/release/qualify-linux-gui.sh "$(command -v devknx)"
 

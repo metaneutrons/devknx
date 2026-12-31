@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Fabian Schmieder
 
+mod recovery;
+mod views;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,6 +24,220 @@ use crate::interface::{
     self, ConnectionMode, ConnectionSettings, DisplayCapture, Follower, MonitorModel,
 };
 use crate::platform::{self, MenuAction};
+
+// Reserve the button height before a wrapped row lays out its first item.
+// The dot is geometry so a fallback symbol font cannot shift the baseline.
+fn connection_indicator(ui: &mut egui::Ui, color: egui::Color32, text: &str) -> egui::Response {
+    let galley = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Button,
+    );
+    let size = galley.size();
+    let height = 2.0_f32
+        .mul_add(ui.spacing().button_padding.y, size.y)
+        .max(ui.spacing().interact_size.y);
+    let radius = size.y * 0.23;
+    let inset = radius.mul_add(2.0, ui.spacing().icon_spacing);
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(size.x + inset, height), egui::Sense::hover());
+    let center = rect.center().y;
+    ui.painter()
+        .circle_filled(egui::pos2(rect.left() + radius, center), radius, color);
+    ui.painter().galley(
+        egui::pos2(rect.left() + inset, center - size.y / 2.0),
+        galley,
+        color,
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), text));
+    response
+}
+
+#[derive(Clone, Copy)]
+enum ToolbarIcon {
+    Connection,
+    Discover,
+    Settings,
+    Export,
+    Search,
+    Sent,
+    Pause,
+    Resume,
+}
+
+/// A compact toolbar button whose icon is drawn from vector primitives, so
+/// its appearance does not depend on a platform symbol font.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one vector drawing definition for compact toolbar controls"
+)]
+fn toolbar_icon_button(
+    ui: &mut egui::Ui,
+    icon: ToolbarIcon,
+    label: &str,
+    enabled: bool,
+) -> egui::Response {
+    let response = ui.add_enabled(
+        enabled,
+        egui::Button::new("").min_size(egui::vec2(34.0, 30.0)),
+    );
+    let color = ui
+        .visuals()
+        .widgets
+        .inactive
+        .fg_stroke
+        .color
+        .gamma_multiply(if enabled { 1.0 } else { 0.45 });
+    let stroke = egui::Stroke::new(1.7, color);
+    let rect = response.rect.shrink(8.0);
+    let center = rect.center();
+    let line = |from: egui::Pos2, to: egui::Pos2| {
+        ui.painter().line_segment([from, to], stroke);
+    };
+    match icon {
+        ToolbarIcon::Connection => {
+            ui.painter().circle_stroke(center, 6.0, stroke);
+            line(
+                egui::pos2(center.x, center.y - 9.0),
+                egui::pos2(center.x, center.y - 1.0),
+            );
+        }
+        ToolbarIcon::Discover => {
+            ui.painter()
+                .circle_stroke(center - egui::vec2(1.5, 1.5), 5.0, stroke);
+            line(
+                egui::pos2(center.x + 2.0, center.y + 2.0),
+                egui::pos2(center.x + 7.0, center.y + 7.0),
+            );
+        }
+        ToolbarIcon::Settings => {
+            ui.painter().circle_stroke(center, 3.1, stroke);
+            for step in [0_u8, 1, 2, 3, 4, 5, 6, 7] {
+                let angle = std::f32::consts::TAU * f32::from(step) / 8.0;
+                let (sin, cos) = angle.sin_cos();
+                line(
+                    center + egui::vec2(cos * 4.5, sin * 4.5),
+                    center + egui::vec2(cos * 7.0, sin * 7.0),
+                );
+            }
+        }
+        ToolbarIcon::Export => {
+            line(
+                egui::pos2(center.x, center.y - 7.0),
+                egui::pos2(center.x, center.y + 2.0),
+            );
+            line(
+                egui::pos2(center.x - 3.5, center.y - 1.0),
+                egui::pos2(center.x, center.y + 2.5),
+            );
+            line(
+                egui::pos2(center.x + 3.5, center.y - 1.0),
+                egui::pos2(center.x, center.y + 2.5),
+            );
+            line(
+                egui::pos2(center.x - 7.0, center.y + 3.0),
+                egui::pos2(center.x - 7.0, center.y + 7.0),
+            );
+            line(
+                egui::pos2(center.x - 7.0, center.y + 7.0),
+                egui::pos2(center.x + 7.0, center.y + 7.0),
+            );
+            line(
+                egui::pos2(center.x + 7.0, center.y + 7.0),
+                egui::pos2(center.x + 7.0, center.y + 3.0),
+            );
+        }
+        ToolbarIcon::Search => {
+            ui.painter()
+                .circle_stroke(center - egui::vec2(1.5, 1.5), 4.5, stroke);
+            line(
+                egui::pos2(center.x + 2.0, center.y + 2.0),
+                egui::pos2(center.x + 7.0, center.y + 7.0),
+            );
+        }
+        ToolbarIcon::Sent => {
+            line(
+                egui::pos2(center.x - 7.0, center.y + 5.0),
+                egui::pos2(center.x + 6.0, center.y - 4.0),
+            );
+            line(
+                egui::pos2(center.x + 6.0, center.y - 4.0),
+                egui::pos2(center.x + 3.0, center.y + 5.0),
+            );
+            line(
+                egui::pos2(center.x + 3.0, center.y + 5.0),
+                egui::pos2(center.x - 1.0, center.y + 1.0),
+            );
+            line(
+                egui::pos2(center.x - 1.0, center.y + 1.0),
+                egui::pos2(center.x - 7.0, center.y + 5.0),
+            );
+        }
+        ToolbarIcon::Pause => {
+            line(
+                egui::pos2(center.x - 3.0, center.y - 6.0),
+                egui::pos2(center.x - 3.0, center.y + 6.0),
+            );
+            line(
+                egui::pos2(center.x + 3.0, center.y - 6.0),
+                egui::pos2(center.x + 3.0, center.y + 6.0),
+            );
+        }
+        ToolbarIcon::Resume => {
+            ui.painter().add(egui::Shape::convex_polygon(
+                vec![
+                    egui::pos2(center.x - 4.0, center.y - 7.0),
+                    egui::pos2(center.x + 6.0, center.y),
+                    egui::pos2(center.x - 4.0, center.y + 7.0),
+                ],
+                color,
+                egui::Stroke::NONE,
+            ));
+        }
+    }
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+    response.on_hover_text(label)
+}
+
+fn toggle_display_pause(
+    paused_rows: &mut Option<Vec<DisplayCapture>>,
+    live_rows: &[DisplayCapture],
+) {
+    if paused_rows.is_some() {
+        *paused_rows = None;
+    } else {
+        *paused_rows = Some(live_rows.to_vec());
+    }
+}
+
+fn displayed_rows<'a>(
+    paused_rows: Option<&'a [DisplayCapture]>,
+    live_rows: &'a [DisplayCapture],
+) -> &'a [DisplayCapture] {
+    paused_rows.unwrap_or(live_rows)
+}
+
+#[cfg(test)]
+#[test]
+fn connection_indicator_aligns_with_the_first_toolbar_button() {
+    for scale in [1.0, 1.25, 1.5, 2.0] {
+        let ctx = egui::Context::default();
+        ctx.set_pixels_per_point(scale);
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.spacing_mut().button_padding.y = 5.0;
+            for state in ["Connected", "Disconnected", "Retrying", "Reconnecting"] {
+                ui.horizontal_wrapped(|ui| {
+                    let label = connection_indicator(ui, egui::Color32::GREEN, state);
+                    let button = ui.button("Disconnect");
+                    let delta = (label.rect.center().y - button.rect.center().y).abs();
+                    assert!(delta <= 0.5 / scale, "{state} at {scale}x: {delta} pt");
+                });
+            }
+        });
+        output.textures_delta.clear();
+    }
+}
 
 const fn sent_color(dark_mode: bool) -> egui::Color32 {
     if dark_mode {
@@ -46,45 +263,152 @@ const fn loss_color(dark_mode: bool) -> egui::Color32 {
     }
 }
 
+fn configure_style(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    for (name, family, bytes) in [
+        (
+            "inter",
+            egui::FontFamily::Proportional,
+            include_bytes!("../resources/fonts/Inter.ttf").as_slice(),
+        ),
+        (
+            "inter_mono",
+            egui::FontFamily::Monospace,
+            include_bytes!("../resources/fonts/InterMono-Regular.ttf").as_slice(),
+        ),
+    ] {
+        fonts
+            .font_data
+            .insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .insert(0, name.into());
+    }
+    // Read Apple's faces locally. No system font is redistributed.
+    #[cfg(target_os = "macos")]
+    for (name, family, path) in [
+        (
+            "system_ui",
+            egui::FontFamily::Proportional,
+            "/System/Library/Fonts/SFNS.ttf",
+        ),
+        (
+            "system_mono",
+            egui::FontFamily::Monospace,
+            "/System/Library/Fonts/SFNSMono.ttf",
+        ),
+    ] {
+        if let Ok(bytes) = std::fs::read(path) {
+            let mut data = egui::FontData::from_owned(bytes);
+            // The variable SF Mono file defaults to Light on some macOS versions.
+            data.tweak.coords.push(b"wght", 400.0);
+            if family == egui::FontFamily::Proportional {
+                data.tweak.coords.push(b"opsz", 17.0);
+            }
+            fonts.font_data.insert(name.into(), Arc::new(data));
+            fonts
+                .families
+                .entry(family)
+                .or_default()
+                .insert(0, name.into());
+        }
+    }
+    ctx.set_fonts(fonts);
+    let mut style = (*ctx.global_style()).clone();
+    // Keep the glyph atlas at native display scale. On Retina screens the
+    // unhinted outline preserves SF's curves; 1x screens benefit from hinting.
+    style.visuals.text_options.font_hinting = ctx.pixels_per_point() < 1.5;
+    style.visuals.text_options.subpixel_binning = true;
+    for (role, size) in [
+        (egui::TextStyle::Small, 12.0),
+        (egui::TextStyle::Body, 14.0),
+        (egui::TextStyle::Button, 14.0),
+        (egui::TextStyle::Heading, 21.0),
+        (egui::TextStyle::Monospace, 13.0),
+    ] {
+        if let Some(font) = style.text_styles.get_mut(&role) {
+            font.size = size;
+        }
+    }
+    style.spacing.item_spacing = egui::vec2(8.0, 5.0);
+    style.spacing.button_padding = egui::vec2(9.0, 5.0);
+    ctx.set_global_style(style);
+}
+
 pub fn run(
     database: Option<PathBuf>,
     smoke: bool,
     smoke_live: bool,
+    demo: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "macos")]
+    if !smoke_live && std::env::var_os("DEVKNX_EGUI").is_none() {
+        crate::native::launch(&serde_json::json!({
+            "database":database.as_ref().map_or_else(String::new,|p|p.display().to_string()),
+            "smoke":u8::from(smoke).to_string(),"demo":u8::from(demo).to_string()
+        }));
+        return Ok(());
+    }
+    #[cfg(windows)]
+    if platform::in_service_session() {
+        return Err(
+            "No interactive Windows desktop. Open devknx in a desktop session or use the CLI."
+                .into(),
+        );
+    }
     let smoke_result = (smoke || smoke_live).then(|| Arc::new(AtomicBool::new(false)));
     let app_smoke_result = smoke_result.clone();
-    let icon =
-        image::load_from_memory(include_bytes!("../resources/png/devknx-256.png"))?.to_rgba8();
-    let (width, height) = icon.dimensions();
+    // Empty IconData tells eframe to leave the macOS Dock icon to AppKit.
+    #[cfg(target_os = "macos")]
+    let icon = egui::IconData::default();
+    #[cfg(not(target_os = "macos"))]
+    let icon = {
+        let image =
+            image::load_from_memory(include_bytes!("../resources/png/devknx-256.png"))?.to_rgba8();
+        let (width, height) = image.dimensions();
+        egui::IconData {
+            rgba: image.into_raw(),
+            width,
+            height,
+        }
+    };
     let options = eframe::NativeOptions {
         #[cfg(target_os = "windows")]
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
             .with_app_id("devknx")
             .with_title("devknx")
-            .with_icon(egui::IconData {
-                rgba: icon.into_raw(),
-                width,
-                height,
-            })
+            .with_icon(icon)
             .with_inner_size([1_100.0, 700.0])
             .with_min_inner_size([650.0, 420.0]),
         ..Default::default()
     };
     // Not in the automated smoke runs, which nobody answers.
-    let skill_offer = if smoke {
+    let skill_offer = if smoke || demo {
         None
     } else {
         devknx::agent_skill::Offer::for_this_user(&<crate::Cli as clap::CommandFactory>::command())
     };
     // Held while the window is open, so the daemon does not stop under it.
-    let _lease = devknx::lifecycle::LeaseKeeper::start(devknx::lifecycle::LeaseKind::Gui);
+    let _lease =
+        (!demo).then(|| devknx::lifecycle::LeaseKeeper::start(devknx::lifecycle::LeaseKind::Gui));
     eframe::run_native(
         "devknx",
         options,
-        Box::new(move |_cc| {
+        Box::new(move |cc| {
+            configure_style(&cc.egui_ctx);
             platform::init_app();
-            let mut app = MonitorApp::new(database, app_smoke_result, smoke_live);
+            let mut app = if demo {
+                let mut app = MonitorApp::default();
+                app.views.demo_only = true;
+                app.start_demo();
+                app
+            } else {
+                MonitorApp::new(database, app_smoke_result, smoke_live)
+            };
             app.skill_offer = skill_offer;
             Ok(Box::new(app))
         }),
@@ -134,15 +458,17 @@ fn render_connection_form(
                     "Enter a reachable multicast group (usually 224.0.23.12).",
                 ),
             };
-            ui.label(egui::RichText::new(address_label).strong());
+            let label = ui.label(egui::RichText::new(address_label).strong());
             ui.add(
                 egui::TextEdit::singleline(&mut settings.address)
                     .hint_text(address_hint)
                     .desired_width(300.0),
-            );
+            )
+            .labelled_by(label.id);
             ui.add_space(8.0);
-            ui.label(egui::RichText::new("UDP port").strong());
-            ui.add(egui::DragValue::new(&mut settings.port).range(1..=u16::MAX));
+            let port = ui.label(egui::RichText::new("UDP port").strong());
+            ui.add(egui::DragValue::new(&mut settings.port).range(1..=u16::MAX))
+                .labelled_by(port.id);
             ui.small(help);
             ui.add_space(8.0);
             if settings.mode == ConnectionMode::Tunnel {
@@ -352,6 +678,7 @@ struct DeleteAroundQuestion {
     reason = "independent visible GUI dialogs"
 )]
 struct MonitorApp {
+    views: views::Views,
     /// Talks to the daemon when quitting; `None` asks nothing, as in tests.
     quit_daemon: Option<interface::DaemonControl>,
     /// Where the answer to the quit question is remembered.
@@ -375,6 +702,8 @@ struct MonitorApp {
     follower: Option<Follower>,
     gateway_receiver: Option<Receiver<Result<Vec<GatewayInfo>, String>>>,
     gateways: Vec<GatewayInfo>,
+    discovery_error: Option<String>,
+    recovery: recovery::Recovery,
     action_receiver: Option<Receiver<Result<devknx::ipc::IpcMessage, String>>>,
     connection_receiver: Option<Receiver<Result<String, String>>>,
     rest_receiver: Option<Receiver<Result<RestStatus, String>>>,
@@ -396,6 +725,8 @@ struct MonitorApp {
     show_rest: bool,
     show_gateways: bool,
     show_export: bool,
+    /// A frozen display snapshot; live events continue to be recorded.
+    paused_rows: Option<Vec<DisplayCapture>>,
     show_read: bool,
     show_write: bool,
     export_path: String,
@@ -418,6 +749,10 @@ impl MonitorApp {
         smoke_live: bool,
     ) -> Self {
         let mut app = Self {
+            views: views::Views {
+                activity: !smoke_live,
+                ..Default::default()
+            },
             color_enabled: color::ui_enabled(),
             rest_bind: "127.0.0.1:8765".into(),
             smoke: smoke_result
@@ -485,6 +820,18 @@ impl MonitorApp {
         app
     }
 
+    fn reset_capture_tools(&mut self) {
+        self.views.search = None;
+        self.views.selected = None;
+        self.paused_rows = None;
+        self.preview = None;
+        self.show_write = false;
+        self.show_read = false;
+        self.write_address.clear();
+        self.write_value.clear();
+        self.write_dpt.clear();
+    }
+
     fn attach(&mut self, database: &Path, offline: bool) {
         if self.ets_import.commit_receiver.is_some() {
             self.error = Some("Wait for the ETS import to finish before changing captures".into());
@@ -502,6 +849,8 @@ impl MonitorApp {
             Ok(model) => {
                 self.ets_import = EtsImportDialog::default();
                 self.follower = (!offline).then(|| Follower::start(database.to_path_buf()));
+                self.reset_capture_tools();
+                self.recovery = recovery::Recovery::default();
                 self.model = Some(model);
                 self.offline_capture = offline;
                 self.error = None;
@@ -545,6 +894,11 @@ impl MonitorApp {
 
     fn discover(&mut self) {
         self.show_gateways = true;
+        if self.gateway_receiver.is_some() {
+            return;
+        }
+        self.discovery_error = None;
+        self.gateways.clear();
         let (sender, receiver) = mpsc::channel();
         self.gateway_receiver = Some(receiver);
         std::thread::spawn(move || {
@@ -563,7 +917,7 @@ impl MonitorApp {
         let endpoint = match self.settings.endpoint() {
             Ok(endpoint) => endpoint,
             Err(error) => {
-                self.rest_action_error = Some(error);
+                self.error = Some(error);
                 return;
             }
         };
@@ -631,6 +985,8 @@ impl MonitorApp {
         if let Some(model) = replacement {
             self.ets_import = EtsImportDialog::default();
             self.follower = Some(Follower::start(database.clone()));
+            self.reset_capture_tools();
+            self.recovery = recovery::Recovery::default();
             self.model = Some(model);
             self.primary_database = Some(database.clone());
             self.offline_capture = false;
@@ -652,6 +1008,8 @@ impl MonitorApp {
         let database = model.database.clone();
         let (sender, receiver) = mpsc::channel();
         self.connection_receiver = Some(receiver);
+        self.recovery = recovery::Recovery::default();
+        self.preview = None;
         std::thread::spawn(move || {
             let _ = sender.send(interface::disconnect_owner(&database));
         });
@@ -803,26 +1161,18 @@ impl MonitorApp {
         }
         if let Some(receiver) = &self.gateway_receiver {
             match receiver.try_recv() {
-                Ok(Ok(gateways)) => {
+                Ok(Ok(mut gateways)) => {
+                    gateways.sort_by_key(|gateway| gateway.address);
+                    gateways.dedup_by_key(|gateway| gateway.address);
                     self.gateways = gateways;
                     self.gateway_receiver = None;
                 }
                 Ok(Err(error)) => {
-                    self.error = Some(
-                        if error.contains("No route to host")
-                            || error.contains("Network is unreachable")
-                        {
-                            "Gateway discovery is unavailable on this network. Enter the gateway IP address manually.".into()
-                        } else {
-                            format!(
-                                "Gateway discovery failed: {error}. You can enter an IP address manually."
-                            )
-                        },
-                    );
+                    self.discovery_error = Some(error);
                     self.gateway_receiver = None;
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.error = Some("Gateway discovery stopped unexpectedly".into());
+                    self.discovery_error = Some("Gateway discovery stopped unexpectedly".into());
                     self.gateway_receiver = None;
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
@@ -838,7 +1188,7 @@ impl MonitorApp {
                     self.error = None;
                 }
                 Ok(Err(error)) => {
-                    self.error = Some(error);
+                    self.error = Some(format!("{}\n{error}", recovery::advice(&error)));
                     self.connection_receiver = None;
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -851,8 +1201,20 @@ impl MonitorApp {
         if let (Some(model), Some(follower)) = (&mut self.model, &self.follower) {
             for event in follower.receiver.try_iter().take(500) {
                 match event {
-                    Ok(message) => model.ingest(message),
-                    Err(error) => model.owner_unavailable(&error),
+                    Ok(message) => {
+                        if let devknx::ipc::IpcMessage::State { value, .. } = &message {
+                            self.recovery.observe(value);
+                            if !matches!(value, WireState::Connected { .. }) {
+                                self.preview = None;
+                            }
+                        }
+                        model.ingest(message);
+                    }
+                    Err(error) => {
+                        model.owner_unavailable(&error);
+                        self.recovery.observe(&model.state);
+                        self.preview = None;
+                    }
                 }
             }
         }
@@ -1048,11 +1410,7 @@ impl MonitorApp {
             self.save_color_preference();
         }
         if platform::take(MenuAction::ToggleConnection) {
-            if self
-                .model
-                .as_ref()
-                .is_some_and(|model| model.owner_available)
-            {
+            if self.session_active() {
                 self.disconnect();
             } else {
                 self.connect();
@@ -1357,6 +1715,7 @@ impl MonitorApp {
 
     #[expect(clippy::too_many_lines, reason = "four independent small modal forms")]
     fn dialogs(&mut self, ctx: &egui::Context) {
+        self.search_window(ctx);
         self.skill_offer_window(ctx);
         self.quit_window(ctx);
         self.clear_capture_window(ctx);
@@ -1380,22 +1739,27 @@ impl MonitorApp {
                     ui.small("History is saved automatically for this connection.");
                     ui.small("Use Open… to choose another capture in the system file dialog.");
                     ui.separator();
-                    ui.horizontal(|ui| {
-                        save = ui.button("Save settings").clicked();
+                    let active = self.model.as_ref().is_some_and(|m| m.owner_available);
+                    let busy = self.connection_receiver.is_some();
+                    if active && self.settings_draft != self.settings {
+                        ui.label("Disconnect the current session to change gateways. Other viewers of that session will also disconnect.");
+                        if ui.add_enabled(!busy && !self.offline_capture,egui::Button::new("Disconnect current session")).clicked() {
+                            self.disconnect();
+                        }
+                    }
+                    if let Some(error)=&self.error {ui.label(error);}
+                    ui.horizontal_wrapped(|ui| {
+                        save = ui.add_enabled(!busy && !active,egui::Button::new("Save settings")).clicked();
                         connect = ui
                             .add_enabled(
-                                !self.offline_capture
-                                    && !self
-                                        .model
-                                        .as_ref()
-                                        .is_some_and(|model| model.owner_available)
-                                    && self.connection_receiver.is_none(),
+                                !self.offline_capture && !active && !busy,
                                 egui::Button::new("Save and connect"),
                             )
                             .clicked();
                     });
                 });
-            self.show_settings = open;
+            self.show_settings =
+                open && (self.show_gateways || !ctx.input(|i| i.key_pressed(egui::Key::Escape)));
             if discover {
                 self.discover();
             }
@@ -1517,36 +1881,7 @@ impl MonitorApp {
             }
         }
         if self.show_gateways {
-            let mut open = self.show_gateways;
-            let mut chosen = None;
-            let mut refresh = false;
-            egui::Window::new("KNXnet/IP Gateways")
-                .open(&mut open)
-                .default_width(420.0)
-                .show(ctx, |ui| {
-                    if self.gateway_receiver.is_some() {
-                        ui.horizontal(|ui| { ui.spinner(); ui.label("Searching the local network…"); });
-                    } else if self.gateways.is_empty() {
-                        ui.label("No gateways found. You can enter the IP address manually in Connection Settings.");
-                    }
-                    for gateway in &self.gateways {
-                        if ui.button(format!("{}  ·  {}", gateway.name, gateway.address)).clicked() {
-                            chosen = Some(gateway.address);
-                        }
-                    }
-                    refresh = ui.button("Search again").clicked();
-                });
-            self.show_gateways = open;
-            if refresh {
-                self.discover();
-            }
-            if let Some(address) = chosen {
-                self.settings_draft.mode = ConnectionMode::Tunnel;
-                self.settings_draft.address = address.ip().to_string();
-                self.settings_draft.port = address.port();
-                self.show_gateways = false;
-                self.show_settings = true;
-            }
+            self.gateways_window(ctx);
         }
         if self.show_export {
             let mut open = self.show_export;
@@ -1611,6 +1946,9 @@ impl MonitorApp {
             egui::Window::new("Prepared Group Write")
                 .open(&mut open)
                 .show(ctx, |ui| {
+                    if ui.button("Choose from sent writes…").clicked() {
+                        self.open_search(true);
+                    }
                     ui.label("Group address");
                     ui.text_edit_singleline(&mut self.write_address);
                     if let Some(model) = &self.model
@@ -1622,7 +1960,16 @@ impl MonitorApp {
                     ui.text_edit_singleline(&mut self.write_dpt);
                     ui.label("Typed value");
                     ui.text_edit_singleline(&mut self.write_value);
-                    preview = ui.button("Prepare and preview").clicked();
+                    let online =
+                        self.model.as_ref().is_some_and(|model| {
+                            matches!(model.state, WireState::Connected { .. })
+                        }) && self.connection_receiver.is_none();
+                    if !online {
+                        ui.label("Reconnect and prepare a new preview before sending.");
+                    }
+                    preview = ui
+                        .add_enabled(online, egui::Button::new("Prepare and preview"))
+                        .clicked();
                     if let Some((address, dpt, value, frame)) = &self.preview {
                         if *address == self.write_address
                             && *dpt == self.write_dpt
@@ -1636,7 +1983,7 @@ impl MonitorApp {
                                             matches!(model.state, WireState::Connected { .. })
                                         })
                                         && self.action_receiver.is_none(),
-                                    egui::Button::new("Transmit prepared typed write"),
+                                    egui::Button::new("Confirm and send to KNX"),
                                 )
                                 .clicked();
                         } else {
@@ -1644,7 +1991,11 @@ impl MonitorApp {
                         }
                     }
                 });
-            self.show_write = open;
+            self.show_write = open && !ctx.input(|i| i.key_pressed(egui::Key::Escape));
+            if !self.show_write {
+                self.preview = None;
+                return;
+            }
             if preview && let Some(model) = &self.model {
                 match model.preview_write(&self.write_address, &self.write_dpt, &self.write_value) {
                     Ok(frame) => {
@@ -1676,6 +2027,13 @@ impl MonitorApp {
                 }
             }
         }
+    }
+
+    // A final Stopped event can arrive before the IPC stream closes.
+    fn session_active(&self) -> bool {
+        self.model.as_ref().is_some_and(|model| {
+            model.owner_available && !matches!(model.state, WireState::Stopped)
+        })
     }
 
     fn connection_status(&self) -> (egui::Color32, &'static str, String) {
@@ -1731,15 +2089,15 @@ impl MonitorApp {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one toolbar layout keeps its horizontal wrapping order explicit"
+    )]
     fn render_toolbar(&mut self, ui: &mut egui::Ui, focus_filter: bool) {
         let (color, status, detail) = self.connection_status();
         ui.horizontal_wrapped(|ui| {
-            ui.colored_label(color, format!("● {status}"))
-                .on_hover_text(detail);
-            let owner_available = self
-                .model
-                .as_ref()
-                .is_some_and(|model| model.owner_available);
+            connection_indicator(ui, color, status).on_hover_text(detail);
+            let active = self.session_active();
             if self.offline_capture {
                 if ui
                     .add_enabled(
@@ -1756,27 +2114,42 @@ impl MonitorApp {
                         self.offline_capture = false;
                     }
                 }
-            } else if ui
-                .add_enabled(
-                    self.connection_receiver.is_none() && self.ets_import.commit_receiver.is_none(),
-                    egui::Button::new(if owner_available {
-                        "Disconnect"
-                    } else {
-                        "Connect"
-                    }),
-                )
-                .clicked()
-            {
-                if owner_available {
-                    self.disconnect();
+            } else {
+                let ready =
+                    self.connection_receiver.is_none() && self.ets_import.commit_receiver.is_none();
+                let action = if active {
+                    "Disconnect from KNX"
                 } else {
-                    self.connect();
+                    "Connect to the configured KNX gateway"
+                };
+                if toolbar_icon_button(ui, ToolbarIcon::Connection, action, ready).clicked() {
+                    if active {
+                        self.disconnect();
+                    } else {
+                        self.connect();
+                    }
                 }
             }
-            ui.separator();
-            if ui
-                .add_enabled(!self.offline_capture, egui::Button::new("Settings…"))
-                .clicked()
+            let live_controls = !self.offline_capture
+                && self.connection_receiver.is_none()
+                && self.ets_import.commit_receiver.is_none();
+            if toolbar_icon_button(
+                ui,
+                ToolbarIcon::Discover,
+                "Find KNX gateways on the local network",
+                live_controls,
+            )
+            .clicked()
+            {
+                self.discover();
+            }
+            if toolbar_icon_button(
+                ui,
+                ToolbarIcon::Settings,
+                "Connection settings",
+                !self.offline_capture,
+            )
+            .clicked()
             {
                 self.settings_draft = self.settings.clone();
                 self.show_settings = true;
@@ -1799,15 +2172,69 @@ impl MonitorApp {
             {
                 self.show_write = true;
             }
-            self.render_capture_actions(ui);
-            ui.separator();
-            self.render_color_toggle(ui);
+            let live_capture = !self.offline_capture
+                && self
+                    .model
+                    .as_ref()
+                    .is_some_and(|model| model.owner_available);
+            let paused = self.paused_rows.is_some();
+            let pause_label = if paused {
+                "Resume live display"
+            } else {
+                "Pause live display"
+            };
+            if toolbar_icon_button(
+                ui,
+                if paused {
+                    ToolbarIcon::Resume
+                } else {
+                    ToolbarIcon::Pause
+                },
+                pause_label,
+                live_capture,
+            )
+            .clicked()
+                && let Some(model) = &self.model
+            {
+                toggle_display_pause(&mut self.paused_rows, &model.rows);
+            }
+            if toolbar_icon_button(
+                ui,
+                ToolbarIcon::Export,
+                "Export the capture…",
+                self.model.is_some(),
+            )
+            .clicked()
+            {
+                self.show_export = true;
+            }
+            self.capture_menu(ui);
+            if toolbar_icon_button(
+                ui,
+                ToolbarIcon::Search,
+                "Search the retained capture…",
+                self.model.is_some(),
+            )
+            .clicked()
+            {
+                self.open_search(false);
+            }
+            if toolbar_icon_button(
+                ui,
+                ToolbarIcon::Sent,
+                "Search sent telegrams…",
+                self.model.is_some(),
+            )
+            .clicked()
+            {
+                self.open_search(true);
+            }
             ui.separator();
             // Keep the label and editor together when the toolbar wraps.
             if ui.available_size_before_wrap().x < 240.0 {
                 ui.end_row();
             }
-            ui.label("Filter");
+
             if let Some(model) = &mut self.model {
                 let id = egui::Id::unique("capture-filter");
                 if focus_filter {
@@ -1816,9 +2243,30 @@ impl MonitorApp {
                 ui.add(
                     egui::TextEdit::singleline(&mut model.filter)
                         .id(id)
-                        .desired_width(170.0),
+                        .hint_text("Filter visible telegrams")
+                        .desired_width(180.0),
                 );
             }
+        });
+    }
+
+    fn capture_menu(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button("Capture", |ui| {
+            self.render_capture_actions(ui);
+            ui.separator();
+            self.render_color_toggle(ui);
+            ui.separator();
+            if ui
+                .add_enabled(
+                    self.ets_import.commit_receiver.is_none(),
+                    egui::Button::new("Explore the demo home"),
+                )
+                .clicked()
+            {
+                self.start_demo();
+                ui.close();
+            }
+            ui.menu_button("Remote monitor over SSH", |ui| self.remote_form(ui));
         });
     }
 
@@ -1851,12 +2299,6 @@ impl MonitorApp {
             .clicked()
         {
             self.ets_import.open = true;
-        }
-        if ui
-            .add_enabled(self.model.is_some(), egui::Button::new("Export…"))
-            .clicked()
-        {
-            self.show_export = true;
         }
         let recorded = !self.offline_capture
             && self
@@ -1973,6 +2415,7 @@ impl MonitorApp {
                 {
                     model.deleted_around(question.span, message);
                 }
+                self.paused_rows = None;
             }
             Ok(_) => {
                 self.error = Some("Deleting telegrams: unexpected answer from the daemon".into());
@@ -2098,6 +2541,7 @@ impl MonitorApp {
                 {
                     model.cleared(message);
                 }
+                self.paused_rows = None;
             }
             Ok(_) => {
                 self.error = Some("Clearing the capture: unexpected answer from the daemon".into());
@@ -2184,48 +2628,6 @@ impl MonitorApp {
         }
     }
 
-    fn render_empty(&mut self, ui: &mut egui::Ui) {
-        ui.add_space((ui.available_height() * 0.18).min(110.0));
-        ui.vertical_centered(|ui| {
-            ui.heading("Connect to KNXnet/IP");
-            ui.label("Choose tunneling or multicast routing. Captures are saved automatically.");
-            ui.add_space(12.0);
-            let mut discover = false;
-            let mut connect = false;
-            ui.horizontal(|ui| {
-                ui.add_space((ui.available_width() - 420.0).max(0.0) / 2.0);
-                egui::Frame::group(ui.style())
-                    .inner_margin(16.0)
-                    .show(ui, |ui| {
-                        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                            ui.set_width(380.0);
-                            discover = render_connection_form(ui, &mut self.settings, "start");
-                            ui.add_space(8.0);
-                            connect = ui
-                                .add_enabled(
-                                    self.connection_receiver.is_none(),
-                                    egui::Button::new("Connect"),
-                                )
-                                .clicked();
-                        });
-                    });
-            });
-            if discover {
-                self.discover();
-            }
-            if connect {
-                self.connect();
-            }
-            if let Ok(previous) = paths::legacy_database()
-                && previous.exists()
-                && self.primary_database.as_deref() != Some(previous.as_path())
-                && ui.button("Open previous capture…").clicked()
-            {
-                self.attach(&previous, true);
-            }
-        });
-    }
-
     #[expect(
         clippy::too_many_lines,
         reason = "virtualized table and compact layout share the same capture selection"
@@ -2234,8 +2636,12 @@ impl MonitorApp {
         let Some(model) = &mut self.model else {
             return None;
         };
-        ui.horizontal(|ui| {
-            ui.label(format!("{} buffered captures", model.rows.len()));
+        let displayed_count = self.paused_rows.as_ref().map_or(model.rows.len(), Vec::len);
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.views.activity, true, "Activity");
+            ui.selectable_value(&mut self.views.activity, false, "Table");
+            ui.separator();
+            ui.label(format!("{displayed_count} loaded"));
             if ui.button("Reload history").clicked()
                 && let Err(error) = model.reload_history()
             {
@@ -2251,31 +2657,33 @@ impl MonitorApp {
         });
         ui.separator();
         let compact = ui.available_width() < 950.0;
-        let heading = if compact {
-            format!(
-                "{:<12} {:<9} {:<11} {:<14} {:<14} {}",
-                "Time", "Direction", "Destination", "Value", "DPT", "ETS group"
-            )
-        } else {
-            format!(
-                "{:<12} {:<9} {:<9} {:<11} {:<19} {:<14} {:<14} {}",
-                "Time",
-                "Direction",
-                "Source",
-                "Destination",
-                "Service",
-                "Value",
-                "DPT",
-                "ETS group"
-            )
-        };
-        ui.horizontal(|ui| {
-            ui.add_space(ui.spacing().button_padding.x);
-            ui.monospace(heading);
-        });
-        ui.separator();
-        let visible: Vec<_> = model
-            .rows
+        if !self.views.activity {
+            let heading = if compact {
+                format!(
+                    "{:<12} {:<9} {:<11} {:<14} {:<14} {}",
+                    "Time", "Direction", "Destination", "Value", "DPT", "ETS group"
+                )
+            } else {
+                format!(
+                    "{:<12} {:<9} {:<9} {:<11} {:<19} {:<14} {:<14} {}",
+                    "Time",
+                    "Direction",
+                    "Source",
+                    "Destination",
+                    "Service",
+                    "Value",
+                    "DPT",
+                    "ETS group"
+                )
+            };
+            ui.horizontal(|ui| {
+                ui.add_space(ui.spacing().button_padding.x);
+                ui.monospace(heading);
+            });
+            ui.separator();
+        }
+        let visible_rows = displayed_rows(self.paused_rows.as_deref(), &model.rows);
+        let visible: Vec<_> = visible_rows
             .iter()
             .filter(|row| row.matches(&model.filter))
             .collect();
@@ -2299,48 +2707,58 @@ impl MonitorApp {
             ui.spacing().button_padding.y,
             ui.text_style_height(&egui::TextStyle::Monospace),
         ));
+        let row_height = if self.views.activity {
+            49.0
+        } else {
+            row_height
+        };
         let output = scroll.show_rows(ui, row_height, visible.len(), |ui, range| {
             for row in &visible[range] {
-                let text = if compact {
-                    format!(
-                        "{:<12} {:<9} {:<11} {:<14} {:<14} {}",
-                        interface::format_time(row.timestamp_ms),
-                        row.direction,
-                        row.destination,
-                        row.value_text(),
-                        row.dpt_text(),
-                        row.label.as_deref().unwrap_or("")
-                    )
+                let response = if self.views.activity {
+                    views::summary(ui, row)
                 } else {
-                    format!(
-                        "{:<12} {:<9} {:<9} {:<11} {:<19} {:<14} {:<14} {}",
-                        interface::format_time(row.timestamp_ms),
-                        row.direction,
-                        row.source,
-                        row.destination,
-                        row.service,
-                        row.value_text(),
-                        row.dpt_text(),
-                        row.label.as_deref().unwrap_or("")
+                    let text = if compact {
+                        format!(
+                            "{:<12} {:<9} {:<11} {:<14} {:<14} {}",
+                            interface::format_time(row.timestamp_ms),
+                            row.direction,
+                            row.destination,
+                            row.value_text(),
+                            row.dpt_text(),
+                            row.label.as_deref().unwrap_or("")
+                        )
+                    } else {
+                        format!(
+                            "{:<12} {:<9} {:<9} {:<11} {:<19} {:<14} {:<14} {}",
+                            interface::format_time(row.timestamp_ms),
+                            row.direction,
+                            row.source,
+                            row.destination,
+                            row.service,
+                            row.value_text(),
+                            row.dpt_text(),
+                            row.label.as_deref().unwrap_or("")
+                        )
+                    };
+                    let is_selected = self
+                        .selected
+                        .as_ref()
+                        .is_some_and(|current| current.id == row.id);
+                    let rich = egui::RichText::new(text).monospace();
+                    let rich = if self.color_enabled
+                        && !is_selected
+                        && color::direction_tone(&row.direction) == Tone::Sent
+                    {
+                        rich.color(sent_color(ui.visuals().dark_mode))
+                    } else {
+                        rich
+                    };
+                    ui.add_sized(
+                        [ui.available_width(), row_height],
+                        egui::Button::selectable(is_selected, (rich, egui::Atom::grow()))
+                            .truncate(),
                     )
                 };
-                let is_selected = self
-                    .selected
-                    .as_ref()
-                    .is_some_and(|current| current.id == row.id);
-                let rich = egui::RichText::new(text).monospace();
-                let rich = if self.color_enabled
-                    && !is_selected
-                    && color::direction_tone(&row.direction) == Tone::Sent
-                {
-                    rich.color(sent_color(ui.visuals().dark_mode))
-                } else {
-                    rich
-                };
-                let response = ui.add_sized(
-                    [ui.available_width(), row_height],
-                    egui::Button::selectable(is_selected, (rich, egui::Atom::grow())).truncate(),
-                );
                 let payload_hint = if row.value.is_some() {
                     "Value interpreted using the declared DPT, or a read request without a payload."
                 } else {
@@ -2357,10 +2775,25 @@ impl MonitorApp {
                 if response.clicked() {
                     selected = Some((*row).clone());
                 }
-                // Only a telegram that is in the capture has an id to delete
-                // around, and only a capture a daemon records can be changed.
-                if let (Some(id), true) = (row.id, can_delete) {
-                    response.context_menu(|ui| {
+                response.context_menu(|ui| {
+                    if ui.button("Copy telegram details").clicked() {
+                        ui.ctx().copy_text(format!(
+                            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                            interface::format_time(row.timestamp_ms),
+                            row.direction,
+                            row.source,
+                            row.destination,
+                            row.service,
+                            row.dpt_text(),
+                            row.value_text(),
+                            row.raw_cemi,
+                        ));
+                        ui.close();
+                    }
+                    // Only a recorded telegram can anchor deletion, and only
+                    // the live capture owner can change stored history.
+                    if let (Some(id), true) = (row.id, can_delete) {
+                        ui.separator();
                         if ui.button("Delete Telegrams Above…").clicked() {
                             delete_around = Some((CaptureSide::Above, id, row.destination.clone()));
                             ui.close();
@@ -2369,8 +2802,8 @@ impl MonitorApp {
                             delete_around = Some((CaptureSide::Below, id, row.destination.clone()));
                             ui.close();
                         }
-                    });
-                }
+                    }
+                });
             }
         });
         if let Some((side, id, destination)) = delete_around {
@@ -2486,6 +2919,28 @@ impl MonitorApp {
 
 impl eframe::App for MonitorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if self.views.demo.is_some() || self.views.remote.is_some() {
+            let ctx = ui.ctx().clone();
+            ctx.request_repaint_after(Duration::from_millis(150));
+            self.process_quit(&ctx);
+            self.quit_window(&ctx);
+            // Do not defer menu actions from the sandbox to a live session.
+            for action in [
+                MenuAction::Read,
+                MenuAction::Write,
+                MenuAction::ToggleConnection,
+                MenuAction::OpenDatabase,
+                MenuAction::ExportCsv,
+                MenuAction::ImportEts,
+                MenuAction::Discover,
+                MenuAction::ConnectionSettings,
+                MenuAction::ToggleColor,
+            ] {
+                let _ = platform::take(action);
+            }
+            self.secondary_view(ui);
+            return;
+        }
         self.process_background();
         // Cmd+F: on macOS the menu item gets the key and reports it; off
         // macOS, where there is no menu bar, the shortcut is read here.
@@ -2504,24 +2959,20 @@ impl eframe::App for MonitorApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.window_title = title;
         }
-        egui::Panel::top("capture-toolbar")
-            .frame(
-                egui::Frame::new()
-                    .fill(egui::Color32::from_gray(43))
-                    .inner_margin(8.0),
-            )
-            .show(ui, |ui| self.render_toolbar(ui, focus_filter));
-        egui::Panel::bottom("capture-status")
-            .frame(
-                egui::Frame::new()
-                    .fill(egui::Color32::from_gray(38))
-                    .inner_margin(5.0),
-            )
-            .show(ui, |ui| self.render_status(ui));
         let show_captures = self.model.as_ref().is_some_and(|model| {
-            self.offline_capture || !model.rows.is_empty() || model.owner_available
+            self.offline_capture
+                || !model.rows.is_empty()
+                || model.owner_available
+                || self.recovery.interrupted()
+                || matches!(model.state, WireState::StorageFailed { .. })
         });
         if show_captures {
+            egui::Panel::top("capture-toolbar")
+                .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(8.0))
+                .show(ui, |ui| self.render_toolbar(ui, focus_filter));
+            egui::Panel::bottom("capture-status")
+                .frame(egui::Frame::side_top_panel(ui.style()).inner_margin(6.0))
+                .show(ui, |ui| self.render_status(ui));
             egui::Panel::bottom("capture-details").show(ui, |ui| self.render_capture_details(ui));
         }
         let mut scroll_offset = None;
@@ -2530,10 +2981,14 @@ impl eframe::App for MonitorApp {
                 ui.colored_label(egui::Color32::LIGHT_RED, error);
                 ui.separator();
             }
+            if self.views.search.is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.selected = None;
+            }
+            self.recovery_bar(ui);
             if show_captures {
                 scroll_offset = self.render_captures(ui);
             } else if !self.offline_capture {
-                self.render_empty(ui);
+                self.welcome(ui);
             } else {
                 ui.label(
                     "Capture storage could not be opened. Use Open… to choose an existing file.",
@@ -2558,6 +3013,55 @@ mod tests {
     use super::*;
     use devknx::storage::CaptureStore;
     use std::num::NonZeroU32;
+
+    #[test]
+    fn compact_toolbar_icons_wrap_inside_a_narrow_row() {
+        let ctx = egui::Context::default();
+        let mut edges = Vec::new();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_width(82.0);
+            let right = ui.max_rect().right();
+            ui.horizontal_wrapped(|ui| {
+                for (icon, label) in [
+                    (ToolbarIcon::Connection, "Connect"),
+                    (ToolbarIcon::Discover, "Find gateways"),
+                    (ToolbarIcon::Settings, "Settings"),
+                    (ToolbarIcon::Export, "Export capture"),
+                    (ToolbarIcon::Search, "Search capture"),
+                    (ToolbarIcon::Sent, "Search sent"),
+                    (ToolbarIcon::Pause, "Pause display"),
+                    (ToolbarIcon::Resume, "Resume display"),
+                ] {
+                    edges.push(toolbar_icon_button(ui, icon, label, true).rect.right());
+                }
+            });
+            assert!(edges.iter().all(|edge| *edge <= right + 0.5));
+        });
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn paused_capture_view_stays_fixed_until_resumed() {
+        let capture = |id| DisplayCapture {
+            id: Some(id),
+            timestamp_ms: u64::try_from(id).unwrap(),
+            direction: "in".into(),
+            source: "1.1.1".into(),
+            destination: "1/1/1".into(),
+            service: "GroupValueWrite".into(),
+            label: None,
+            dpts: Vec::new(),
+            value: None,
+            raw_cemi: "2900".into(),
+        };
+        let mut live_rows = vec![capture(1)];
+        let mut paused_rows = None;
+        toggle_display_pause(&mut paused_rows, &live_rows);
+        live_rows.push(capture(2));
+        assert_eq!(displayed_rows(paused_rows.as_deref(), &live_rows).len(), 1);
+        toggle_display_pause(&mut paused_rows, &live_rows);
+        assert_eq!(displayed_rows(paused_rows.as_deref(), &live_rows).len(), 2);
+    }
 
     /// Closing the window with a daemon running asks first; the answer stops
     /// it or leaves it, cancelling keeps the window, and without a daemon the

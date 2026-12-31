@@ -488,10 +488,10 @@ mod tests {
         for needle in [
             "Open…",
             "Discover gateways",
-            "Settings…",
+            "Connection settings",
             "Connect",
             "Disconnect",
-            "Export…",
+            "Export the capture…",
             "Read…",
             "Write…",
             "capture-filter",

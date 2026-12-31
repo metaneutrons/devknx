@@ -3,6 +3,21 @@
 
 //! Small, isolated `AppKit` menu bridge for the native desktop interface.
 
+/// Session zero hosts services, including remote shells without a desktop.
+/// Do not create a graphics surface there. Interactive RDP sessions are fine.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub(crate) fn in_service_session() -> bool {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn ProcessIdToSessionId(process_id: u32, session_id: *mut u32) -> i32;
+    }
+    let mut session = 0;
+    // SAFETY: the output points to a live, writable DWORD for this synchronous call.
+    let ok = unsafe { ProcessIdToSessionId(std::process::id(), &raw mut session) };
+    ok != 0 && session == 0
+}
+
 /// GUI command requested by the macOS menu bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]

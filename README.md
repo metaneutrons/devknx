@@ -33,7 +33,7 @@ desktop button and an API call.
 | KNXnet/IP gateway discovery | CLI, TUI, and native GUI available |
 | KNXnet/IP tunneling and routing capture | Daemon-owned sessions shared by CLI, TUI, GUI, REST, and MCP, with bounded reconnect and endpoint-specific SQLite persistence |
 | Independent capture process | One per-user daemon with explicit endpoint sessions, current-user control IPC, and endpoint-scoped capture streams |
-| Durable telegram history | Experimental SQLite history with ID cursor and retention cap; interactive views filter the loaded window and export the full retained history |
+| Durable telegram history | Experimental SQLite history with ID cursor and retention cap; interactive views filter the loaded window and search or export all retained history |
 | ETS group-address CSV and XML import | CLI import and preview-confirmed TUI/GUI import; all surfaces use active ETS labels and DPT declarations |
 | DPT-validated read, write preview, and write | Experimental CLI/TUI/GUI operations through the single capture owner; loopback-qualified, not yet hardware-qualified |
 | Terminal UI and native desktop UI | Connection settings, full-height capture table, DPT details, ETS import, read/write previews, and export; local macOS visual checks and automated UI tests, not full cross-platform visual qualification |
@@ -131,10 +131,72 @@ binary with `cargo install --locked --path .`.
 
 ## GUI and TUI
 
+### Apple platforms
+
+SwiftUI is the default on macOS 12 and later. iPhone and iPad use the
+same SwiftUI views with an iOS 18 deployment target. Linux and Windows
+use egui. The [Apple build guide](apple/README.md) covers Xcode,
+localization and the boundary between the native UI and Rust.
+
+On macOS, use **Find gateways**, enter an IP address, or open a saved
+capture. Use the actions menu for ETS import, CSV export and bus operations.
+Writes require a frame preview and confirmation. The SSH viewer is read-only.
+On iPhone and iPad, enter the gateway IPv4 address and UDP port under
+**KNX bus**. The app opens a direct KNXnet/IP tunnel. **Remote** connects
+to an existing HTTPS session and starts read-only. Bus commands require
+explicit permission for that session and server support. The interactive demo
+uses an isolated Rust model. Use the sidebar to select a group address.
+
+On Mac, use the Connection menu for diagnostics and reconnection. Use the
+telegram and project menus to read values, preview writes and manage ETS
+addresses. Find with Command-F, move to the next match with Command-G and
+pause with Shift-Command-P. Use Older history to page through stored traffic.
+Before deleting recorded telegrams, check the range and the archive option.
+Closing the monitor leaves the capture owner running.
+
+
+### egui desktop controls
+
+The detailed desktop shortcuts and menus below describe the egui frontend.
+On macOS the compatibility UI remains available with `DEVKNX_EGUI=1 devknx gui`.
+
+**Explore the demo home** simulates lights, blinds and a temperature sensor.
+Start directly with `devknx gui --demo` for an isolated in-memory session.
+Only the demo controls affect its values. They encode telegrams locally and
+never send them to a gateway. Leaving a demo started from the regular GUI
+returns to that window. Existing daemon sessions keep running independently.
+
+**Find a gateway** lists each endpoint once with its KNX individual address.
+Select a result to review its IP and port. If discovery is blocked, enter the
+IP directly. During a gateway outage the monitor shows the next retry and
+the last problem. If the capture service itself stops, use **Reconnect**.
+Check the timeline after recovery. Prepare a fresh preview to send a write.
+
+**Activity** shows the group name and value first. **Table** keeps the compact
+technical view. Select a row for raw data. **Capture** groups file actions,
+display preferences, the demo and the remote monitor. The desktop uses SF
+and SF Mono from macOS, and bundled Inter and Inter Mono on Linux and Windows.
+
+**Remote monitor over SSH** follows an existing session on another computer.
+Enter a known SSH alias or `user@host` and the session URL, for example
+`tunnel://192.0.2.1:3671`. The client runs `devknx follow --endpoint URL`
+through OpenSSH. Configure the host key, username and key-based login in
+advance, and ensure devknx is in the remote shell's PATH. The viewer shows
+the last 5,000 incoming live records. It does not import the remote database,
+open a gateway, or send writes. **Back** closes only this viewer.
+After an established stream drops, the viewer attempts to reconnect after
+2, 4 and 8 seconds. **Stop retrying** cancels the next attempt. Verify host
+identity and login errors manually. The viewer keeps the rows already seen
+and flags possible gaps because the live feed has no replay.
+
+The [iPhone and iPad monitor](ios/README.md) supports direct tunnelling,
+remote HTTPS monitoring and a local demo.
+
 Launch the GUI and select a connection, or start the TUI with an explicit
 `--endpoint`. Neither creates an unassigned global capture database.
-In the GUI, choose Tunneling or Routing on the start screen, enter the
-unicast gateway IP or multicast group and UDP port, then select Connect.
+Choose **Find a gateway** to discover KNXnet/IP devices, or **Enter connection
+details…** to select Tunneling or Routing and enter the gateway IP or multicast
+group and UDP port. Select **Connect** to start recording.
 Settings… uses the same connection form. Gateway discovery is optional for a
 manually entered tunnel address. Discovery sends KNXnet/IP multicast on the
 local network; network equipment and firewall rules can affect the result.
@@ -186,6 +248,8 @@ cEMI and complete DPT details.
 | Connection settings | Settings… | `s` |
 | REST listener settings | REST status in the bottom bar | `a` (confirmed loopback toggle) |
 | Filter loaded captures | Filter field | `/` |
+| Search retained history | Search all… | `?`, Enter, then `n` for older matches and Esc to return |
+| Review successful typed writes | Sent… | CLI audit |
 | Read / preview a typed write | Read… / Write… | `r` / `w` |
 | Import ETS group addresses | Import ETS…; `Cmd-I` on macOS | `i` |
 | Export retained history | Export… | `e` |
@@ -199,9 +263,14 @@ send action in both interfaces.
 
 On attach, the interactive views load the latest 1,000 rows and can page
 backward into older retained history. They keep up to 5,000 rows in memory;
-the text filter narrows that window, not the entire database. CSV export covers
+the text filter narrows that window. **Search all…** scans saved history in
+the background and returns up to 200 matches per page, newest first. Search
+includes ETS names, values, addresses, DPTs and raw frames. **Sent…** searches
+the audit for successfully transmitted typed writes. Choose **Edit and preview…**
+to load a value, then prepare and confirm it separately. The value comes from
+the transmitted frame and can reflect wire rounding. CSV export covers
 the complete retained history. Expert raw sending, backup, and durable audit
-inspection remain CLI commands; the [capability registry](src/capabilities.rs)
+inspection of all operation attempts remain CLI commands; the [capability registry](src/capabilities.rs)
 records these explicit differences.
 
 ### Import ETS group addresses
@@ -494,8 +563,13 @@ the CLI package remains a separate Homebrew formula. The
 [update and signing procedure](docs/sparkle-updates.md)
 documents the release boundary.
 
-`resources/icon-master.png` is the source for the macOS `.icns`, Windows
-executable `.ico`, and Linux icon sizes. Embedded font licences are
+Open [devknx.icon](resources/devknx.icon) in Icon Composer to edit the macOS
+icon. The app build uses Xcode 26 or later to compile the layered asset and
+its legacy `.icns` fallback. Keep the foreground in sync with
+[icon.svg](resources/icon.svg). Run `bash scripts/build-icons.sh` with Rust
+and librsvg to regenerate the PNGs and Windows `.ico`.
+
+Embedded font licences are
 listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Platforms and release artifacts

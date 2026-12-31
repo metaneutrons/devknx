@@ -26,6 +26,7 @@ jobs:
       # No dtolnay/rust-toolchain: the version lives in rust-toolchain.toml
       # and rustup installs it from there. Two sources would be a source of
       # error.
+      - run: python3 scripts/release/check-apple-version.py
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo fmt --all -- --check
@@ -50,8 +51,26 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-deny
+          tool: cargo-deny,cargo-about@0.9.2
+      - name: Verify that the Unix accessibility adapter remains lockfile-only
+        run: |
+          set -euo pipefail
+          for target in {aarch64,x86_64}-{apple-darwin,pc-windows-msvc,unknown-linux-gnu,unknown-linux-musl}; do
+            cargo tree --locked --all-features --target "$target" --prefix none --color never > "$RUNNER_TEMP/desktop-tree"
+            if grep -E '^(accesskit_unix|zbus_names|zvariant|zvariant_derive) ' "$RUNNER_TEMP/desktop-tree"; then
+              echo "Review the maintenance exceptions in deny.toml for $target"
+              exit 1
+            fi
+          done
       - run: cargo deny check
+      - name: Verify release crate licence notices
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/THIRD-PARTY-LICENSES.txt"
+          scripts/release/generate-licenses.sh "$output"
+          grep -Fq 'epaint_default_fonts 0.38.0' "$output"
+          grep -Fq 'Ubuntu Font Licence v1.0' "$output"
+          grep -Fq 'SIL Open Font License 1.1' "$output"
 
   test:
     name: Tests (${{ matrix.name }})
@@ -60,6 +79,8 @@ jobs:
       matrix:
         include:
           - { name: linux-x86_64,          runner: ubuntu-24.04,     features: '--all-features', coverage: true }
+          - { name: linux-x86_64-gui,       runner: ubuntu-24.04,     features: '--no-default-features --features gui' }
+          - { name: linux-x86_64-tui,       runner: ubuntu-24.04,     features: '--no-default-features --features tui' }
           - { name: linux-x86_64-headless, runner: ubuntu-24.04,     features: '--no-default-features' }
           - { name: linux-aarch64,         runner: ubuntu-24.04-arm, features: '--all-features' }
           - { name: macos-aarch64,         runner: xcode-27,         features: '--all-features' }
@@ -141,6 +162,8 @@ jobs:
           scripts/build-macos-app.sh
           file dist/devknx.app/Contents/MacOS/devknx | grep -F 'arm64'
           test -s dist/devknx.app/Contents/Resources/devknx.icns
+          test -s dist/devknx.app/Contents/Resources/Assets.car
+          test "$(plutil -extract CFBundleIconName raw dist/devknx.app/Contents/Info.plist)" = devknx
 
   commit-hygiene:
     name: Commit hygiene

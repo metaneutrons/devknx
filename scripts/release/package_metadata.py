@@ -108,6 +108,7 @@ class Devknx < Formula
       bin.install root
     end
     source_root = File.dirname(root)
+    doc.install File.join(source_root, "LICENSE")
     doc.install File.join(source_root, "THIRD-PARTY-NOTICES.md")
     doc.install File.join(source_root, "licenses")
   end

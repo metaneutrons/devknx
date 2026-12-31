@@ -24,15 +24,23 @@ use std::time::Duration;
 use std::time::UNIX_EPOCH;
 use tokio::sync::{broadcast, oneshot};
 
+#[cfg(all(feature = "gui", target_os = "macos"))]
+mod apple;
 mod color;
+#[cfg(feature = "gui")]
+mod demo;
 #[cfg(any(feature = "gui", feature = "tui"))]
 mod ets_import;
 #[cfg(feature = "gui")]
 mod gui;
 #[cfg(any(feature = "gui", feature = "tui"))]
+mod history;
+#[cfg(any(feature = "gui", feature = "tui"))]
 mod interface;
 #[cfg(feature = "gui")]
 mod platform;
+#[cfg(feature = "gui")]
+mod remote;
 #[cfg(feature = "tui")]
 mod tui;
 
@@ -363,6 +371,9 @@ enum Command {
     /// Open the native desktop application.
     #[cfg(feature = "gui")]
     Gui {
+        /// Explore an isolated simulated home without connecting to a gateway.
+        #[arg(long, conflicts_with_all = ["database", "smoke", "smoke_live"])]
+        demo: bool,
         /// Existing capture database to attach on startup.
         #[arg(long)]
         database: Option<PathBuf>,
@@ -880,10 +891,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         #[cfg(feature = "gui")]
         Some(Command::Gui {
+            demo,
             database,
             smoke,
             smoke_live,
-        }) => gui::run(database, smoke, smoke_live)?,
+        }) => gui::run(database, smoke, smoke_live, demo)?,
         #[cfg(feature = "tui")]
         Some(Command::Tui { selector }) => {
             let fixed_database = selector.database.is_some();
@@ -907,7 +919,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             SkillRequest::Status
         })?,
         #[cfg(feature = "gui")]
-        None => gui::run(None, false, false)?,
+        None => gui::run(None, false, false, false)?,
         #[cfg(not(feature = "gui"))]
         None => {
             eprintln!("No command specified. Use --help for available commands.");
@@ -1012,7 +1024,7 @@ const fn runs_for_a_while(command: Option<&Command>) -> bool {
             ..
         }) => !*status && !*stop && !*restart && set_idle_timeout.is_none(),
         #[cfg(feature = "gui")]
-        Some(Command::Gui { .. }) => true,
+        Some(Command::Gui { demo, .. }) => !*demo,
         #[cfg(feature = "tui")]
         Some(Command::Tui { .. }) => true,
         _ => false,
@@ -1690,3 +1702,6 @@ mod tests {
         assert!(line.ends_with("cemi=2900bce01101080102008001"));
     }
 }
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+mod native;

@@ -1,6 +1,6 @@
 [package]
 name = "devknx"
-version = "0.6.2"
+version = "0.7.0"
 edition = "2024"
 authors = ["Fabian Schmieder"]
 description = "KNX monitor with CLI, TUI, GUI, REST, and MCP interfaces"
@@ -25,6 +25,9 @@ assets = [
     ["licenses/OFL-1.1.txt", "usr/share/doc/devknx/licenses/OFL-1.1.txt", "644"],
     ["licenses/UFL-1.0.txt", "usr/share/doc/devknx/licenses/UFL-1.0.txt", "644"],
     ["licenses/emoji-icon-font-MIT.txt", "usr/share/doc/devknx/licenses/emoji-icon-font-MIT.txt", "644"],
+    ["licenses/Inter-OFL.txt", "usr/share/doc/devknx/licenses/Inter-OFL.txt", "644"],
+    ["licenses/InterMono-OFL.txt", "usr/share/doc/devknx/licenses/InterMono-OFL.txt", "644"],
+    ["licenses/THIRD-PARTY-LICENSES.txt", "usr/share/doc/devknx/licenses/THIRD-PARTY-LICENSES.txt", "644"],
 ]
 
 [lints.rust]
@@ -71,6 +74,9 @@ default = ["gui", "tui"]
 gui = ["dep:eframe", "dep:image", "dep:chrono", "dep:rfd", "dep:same-file"]
 tui = ["dep:ratatui", "dep:crossterm", "dep:chrono", "dep:same-file"]
 full = ["gui", "tui"]
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+eframe = { version = "0.38", optional = true, default-features = false, features = ["accesskit"] }
 
 [target.'cfg(not(windows))'.dependencies]
 eframe = { version = "0.38", optional = true, default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }

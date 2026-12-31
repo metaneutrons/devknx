@@ -60,6 +60,8 @@ fn install_panic_hook() {
 enum Mode {
     Normal,
     Filter,
+    Search,
+    Results,
     Read,
     WriteAddress,
     WriteDpt,
@@ -110,6 +112,7 @@ struct DeleteAroundQuestion {
     reason = "independent terminal view and connection state"
 )]
 struct App {
+    search: crate::history::Search,
     model: MonitorModel,
     follower: Follower,
     fixed_database: bool,
@@ -241,6 +244,7 @@ impl App {
         };
         let selected = model.rows.len().saturating_sub(1);
         Ok(Self {
+            search: crate::history::Search::default(),
             model,
             follower: Follower::start(database),
             fixed_database,
@@ -629,6 +633,7 @@ impl App {
     }
 
     fn poll(&mut self) {
+        self.search.poll();
         self.poll_ets_import();
         self.poll_rest();
         for result in self.follower.receiver.try_iter().take(500) {
@@ -637,7 +642,7 @@ impl App {
                 Err(error) => self.model.owner_unavailable(&error),
             }
         }
-        if self.follow_tail {
+        if self.follow_tail && self.mode != Mode::Results {
             self.selected = self.visible_count().saturating_sub(1);
         }
         if let Some(receiver) = &self.action_receiver {
@@ -1154,6 +1159,11 @@ impl App {
     fn submit(&mut self) {
         let input = std::mem::take(&mut self.input);
         match self.mode {
+            Mode::Search => {
+                self.search.start(&self.model.database, &input, false);
+                self.mode = Mode::Results;
+                self.selected = 0;
+            }
             Mode::Filter => {
                 self.model.filter = input;
                 self.selected = self.visible_count().saturating_sub(1);
@@ -1220,6 +1230,7 @@ impl App {
                 }
             }
             Mode::Normal
+            | Mode::Results
             | Mode::ConfirmWrite
             | Mode::ConfirmRest
             | Mode::EtsImportFormat
@@ -1249,6 +1260,26 @@ impl App {
                 return true;
             }
             return self.begin_quit();
+        }
+        if self.mode == Mode::Results {
+            match key.code {
+                KeyCode::Esc | KeyCode::Char('q') => {
+                    self.search = crate::history::Search::default();
+                    self.mode = Mode::Normal;
+                    self.selected = self.visible_count().saturating_sub(1);
+                }
+                KeyCode::Char('n') if self.search.has_more() => {
+                    self.search.more(&self.model.database);
+                    self.selected = 0;
+                }
+                KeyCode::Up => self.selected = self.selected.saturating_sub(1),
+                KeyCode::Down => {
+                    self.selected =
+                        (self.selected + 1).min(self.search.rows.len().saturating_sub(1));
+                }
+                _ => {}
+            }
+            return false;
         }
         if key.code == KeyCode::Esc {
             if matches!(
@@ -1469,6 +1500,10 @@ impl App {
             KeyCode::Char('a') => {
                 self.mode = Mode::ConfirmRest;
             }
+            KeyCode::Char('?') => {
+                self.mode = Mode::Search;
+                self.input = self.model.filter.clone();
+            }
             KeyCode::Char('/') => {
                 self.mode = Mode::Filter;
                 self.input = self.model.filter.clone();
@@ -1586,7 +1621,7 @@ impl App {
             let title = format!(" KNXnet/IP · {status} · REST {rest}{build} ");
             frame.render_widget(Paragraph::new(title).block(Block::default().borders(Borders::ALL)), areas[0]);
 
-            let visible: Vec<_> = self.model.rows.iter().filter(|row| row.matches(&self.model.filter)).collect();
+            let visible: Vec<_> = if self.mode == Mode::Results { self.search.rows.iter().collect() } else { self.model.rows.iter().filter(|row| row.matches(&self.model.filter)).collect() };
             let capacity = usize::from(areas[1].height.saturating_sub(2));
             let selected = self.selected.min(visible.len().saturating_sub(1));
             let start = selected.saturating_sub(capacity.saturating_sub(1));
@@ -1605,9 +1640,9 @@ impl App {
                 };
                 ListItem::new(text).style(style)
             }).collect();
-            frame.render_widget(List::new(items).block(Block::default().title(format!(
+            frame.render_widget(List::new(items).block(Block::default().title(if self.mode == Mode::Results {format!(" History · {} · {} ",self.search.query,self.search.status)} else {format!(
                 " Captures · {} visible / {} buffered · filter: {} ",
-                visible.len(), self.model.rows.len(), self.model.filter)).borders(Borders::ALL)), areas[1]);
+                visible.len(), self.model.rows.len(), self.model.filter)}).borders(Borders::ALL)), areas[1]);
             let detail = visible.get(selected).map_or_else(
                 || "No capture selected".to_owned(),
                 |row| format!("{} · {} · DPT [{}] · value {} · raw cEMI {}", row.destination,
@@ -1615,7 +1650,9 @@ impl App {
                     row.value_text(), row.raw_cemi));
             frame.render_widget(Paragraph::new(detail).block(Block::default().title(" Details ").borders(Borders::ALL)), areas[2]);
             let prompt = match self.mode {
-                Mode::Normal => "c connect/disconnect · s endpoint · i ETS import · a REST · d discover · / filter · r read · w write · e export · h reload · X clear · [ ] delete telegrams above/below · F8 color · q quit".to_owned(),
+                Mode::Normal => "c connect/disconnect · s endpoint · i ETS import · a REST · d discover · / filter · ? history · r read · w write · e export · h reload · X clear · [ ] delete telegrams above/below · F8 color · q quit".to_owned(),
+                Mode::Search => format!("Search all saved telegrams: {}",self.input),
+                Mode::Results => "↑ ↓ select · n older matches · Esc live view".to_owned(),
                 Mode::Filter => format!("Filter: {}", self.input),
                 Mode::Read => format!("Read group address: {}", self.input),
                 Mode::WriteAddress => format!("Write group address: {}", self.input),

@@ -49,7 +49,7 @@ targets:
         OTHER_LDFLAGS: "-ldevknx_ios -liconv"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: "0.6.2" # x-release-please-version
+        MARKETING_VERSION: "0.7.0" # x-release-please-version
         CURRENT_PROJECT_VERSION: "1"
   devknxUITests:
     type: bundle.ui-testing

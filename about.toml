@@ -1,0 +1,35 @@
+# cargo-about builds the Rust dependency licence appendix shipped with release binaries.
+# Keep this allow-list aligned with [licenses].allow in deny.toml. cargo-deny is
+# the policy check. cargo-about resolves and prints the corresponding licence text.
+accepted = [
+    "GPL-3.0-only",
+    "LGPL-3.0-or-later",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "0BSD",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+# Exactly the platform triples built by .github/workflows/release-candidate.yml.
+# Cargo-about's graph must include target-specific crates from every release.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+]
+
+# Release binaries do not link test code or build scripts.
+ignore-dev-dependencies = true
+ignore-build-dependencies = true

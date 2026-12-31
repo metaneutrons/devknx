@@ -20,7 +20,9 @@ apt-get install -y --no-install-recommends \
 test "$(dpkg-query -W -f='${Version}' devknx)" = "${version}-1"
 devknx --version | grep -Fx "devknx $version"
 for notice in LICENSE THIRD-PARTY-NOTICES.md licenses/Hack.txt \
-  licenses/OFL-1.1.txt licenses/UFL-1.0.txt licenses/emoji-icon-font-MIT.txt; do
+  licenses/OFL-1.1.txt licenses/UFL-1.0.txt licenses/emoji-icon-font-MIT.txt \
+  licenses/Inter-OFL.txt licenses/InterMono-OFL.txt \
+  licenses/THIRD-PARTY-LICENSES.txt; do
   test -s "/usr/share/doc/devknx/$notice"
 done
 # Install only the display-server harness here. Application libraries must

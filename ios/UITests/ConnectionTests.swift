@@ -2,6 +2,27 @@
 import XCTest
 
 final class ConnectionTests: XCTestCase {
+  @MainActor func testTabletGroupReadings() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "--demo",
+      "-monitor.groupOverview", "YES",
+    ]
+    app.launch()
+    let blind = app.buttons["group-1/1/1"]
+    XCTAssertTrue(blind.waitForExistence(timeout: 30))
+    XCTAssertTrue(blind.label.contains("34,9 %"), blind.label)
+    blind.tap()
+    XCTAssertTrue(app.staticTexts["34,9 %"].firstMatch.waitForExistence(timeout: 5))
+    app.buttons["all-groups"].tap()
+    let sheet = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "DPT-5-1"))
+    let position = sheet.matching(NSPredicate(format: "label CONTAINS %@", "1/1/1")).firstMatch
+    XCTAssertTrue(position.waitForExistence(timeout: 5))
+    XCTAssertTrue(position.label.contains("34,9 %"), position.label)
+    XCTAssertFalse(position.label.contains("34.901"))
+  }
+
   @MainActor func testCompactExport() {
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "--demo"]

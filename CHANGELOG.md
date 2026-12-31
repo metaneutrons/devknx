@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/metaneutrons/devknx/compare/v0.6.2...v0.7.0) (2026-12-31)
+
+
+### Features
+
+* **apple:** integrate native SwiftUI clients and verify release versions ([#136](https://github.com/metaneutrons/devknx/issues/136)) ([c07ba28](https://github.com/metaneutrons/devknx/commit/c07ba28030085ea853f2237fb4107cce97ea0e02))
+* **ios:** ship the native KNX monitor through internal TestFlight ([#134](https://github.com/metaneutrons/devknx/issues/134)) ([e14a625](https://github.com/metaneutrons/devknx/commit/e14a6252512df5e86c3982dd8ba2d2f062fdd4f6))
+
+
+### Bug Fixes
+
+* **apple:** format KNX group readings and show recent group values on iPad ([#137](https://github.com/metaneutrons/devknx/issues/137)) ([617b06f](https://github.com/metaneutrons/devknx/commit/617b06fcdfdbd9f03bb55d2670d94c954a32be89))
+
 ## [0.6.2](https://github.com/metaneutrons/devknx/compare/v0.6.1...v0.6.2) (2026-12-30)
 
 

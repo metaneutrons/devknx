@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="50 50 412 412">
+  <defs>
+    <linearGradient id="bus" gradientUnits="userSpaceOnUse" x1="100" x2="412">
+      <stop stop-color="#00caff"/>
+      <stop offset=".52" stop-color="#00e6b2"/>
+      <stop offset="1" stop-color="#b3f44b"/>
+    </linearGradient>
+    </defs>
+  <g stroke-width="23" fill="none" stroke="url(#bus)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M100 248 256 124 412 248 M148 211 V316 M364 211 V316
+               M172 340 H340 M256 340 V274"/>
+      <circle cx="148" cy="340" r="24"/>
+      <circle cx="364" cy="340" r="24"/>
+      <circle cx="256" cy="250" r="24"/>
+    </g>
+</svg>

@@ -229,12 +229,39 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --log-opts='--all' .
 
+  ios:
+    name: Test the Rust bridge and archive iOS without signing
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: bash scripts/release/select-xcode.sh
+      - run: rustup target add aarch64-apple-ios
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: ios/rust
+      - run: cargo test --locked --manifest-path ios/rust/Cargo.toml
+      - run: ruby -c scripts/release/testflight.rb
+      - name: Archive for physical devices
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+          archive="$RUNNER_TEMP/devknx.xcarchive"
+          xcodebuild archive -project ios/devknx.xcodeproj -scheme devknx \
+            -configuration Release -destination 'generic/platform=iOS' -sdk iphoneos \
+            -archivePath "$archive" CODE_SIGNING_ALLOWED=NO
+          plist="$archive/Products/Applications/devknx.app/Info.plist"
+          [[ "$(plutil -extract DTSDKName raw -o - "$plist")" == "$IOS_SDK_NAME" ]]
+          [[ "$(plutil -extract ITSAppUsesNonExemptEncryption raw -o - "$plist")" == false ]]
+
   # The only required check in the ruleset. Matrix changes therefore do not
   # break the repository configuration.
   ci-success:
     name: CI Success
     if: always()
-    needs: [quality, test, secrets, commit-hygiene]
+    needs: [quality, test, secrets, commit-hygiene, ios]
     runs-on: ubuntu-24.04
     steps:
       - name: Every preceding job must have succeeded or been skipped

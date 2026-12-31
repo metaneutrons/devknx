@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Fabian Schmieder
+
+[package]
+name = "devknx-ios"
+version = "0.1.0"
+license = "GPL-3.0-only"
+edition = "2024"
+publish = false
+
+[lib]
+name = "devknx_ios"
+crate-type = ["staticlib"]
+
+[dependencies]
+devknx = { path = "../..", default-features = false }
+knx-rs-core = "0.14.0"
+serde_json = "1"
+knx-rs-ip = "0.14.0"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+tempfile = "3"

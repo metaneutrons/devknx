@@ -4,8 +4,9 @@
 fn main() {
     build_identity();
 
+    // Build scripts run on the Mac even when the app targets iOS.
     #[cfg(target_os = "macos")]
-    {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=resources/macos.m");
         cc::Build::new()
             .file("resources/macos.m")

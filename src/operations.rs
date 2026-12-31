@@ -183,6 +183,14 @@ fn typed_value(dpt: Dpt, raw: &str) -> Result<DptValue, OperationError> {
             "false" | "0" | "off" => Ok(DptValue::Bool(false)),
             _ => Err(invalid()),
         },
+        // Decoding a sent percentage or angle yields a fractional quantity.
+        // Accept it in the preview editor so it re-encodes to the same byte.
+        5 if matches!(dpt.sub, 1 | 3) => parsed
+            .parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
+            .map(DptValue::Float)
+            .ok_or_else(invalid),
         2 | 3 | 4 | 5 | 7 | 12 | 15 | 17 | 18 | 26 | 232 | 238 => parsed
             .parse::<u32>()
             .map(DptValue::UInt)
@@ -304,6 +312,18 @@ mod tests {
             hierarchy: Vec::new(),
             dpts: dpts.iter().map(|value| (*value).to_owned()).collect(),
         }
+    }
+
+    #[test]
+    fn sent_percentages_and_angles_round_trip_in_the_editor() {
+        for dpt in [Dpt::new(5, 1), Dpt::new(5, 3)] {
+            for byte in 0..=u8::MAX {
+                let text = dpt::decode(dpt, &[byte]).unwrap().to_string();
+                let parsed = typed_value(dpt, &text).unwrap();
+                assert_eq!(dpt::encode(dpt, &parsed).unwrap(), [byte]);
+            }
+        }
+        assert!(typed_value(Dpt::new(5, 10), "1.5").is_err());
     }
 
     #[test]

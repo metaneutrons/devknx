@@ -1,0 +1,41 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to KNX gateways and find devknx services on your local network."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stelle eine Verbindung zu KNX-Gateways her und suche nach devknx-Diensten in deinem lokalen Netzwerk."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecte-toi aux passerelles KNX et recherche les services devknx sur ton réseau local."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connettiti ai gateway KNX e trova i servizi devknx sulla tua rete locale."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conéctate a las pasarelas KNX y busca los servicios de devknx en tu red local."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

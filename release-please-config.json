@@ -8,6 +8,7 @@
       "bump-minor-pre-major": true,
       "draft": true,
       "force-tag-creation": true,
+      "extra-files": ["ios/rust/Cargo.lock", "ios/project.yml"],
       "include-component-in-tag": false
     }
   }

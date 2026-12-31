@@ -11,4 +11,4 @@ if [[ "$version" != $'Xcode 27.3\nBuild version 27C47' || "$sdk" != 27.3 ]]; the
   echo '::error::Expected stable Xcode 27.3 (27C47) with the iOS 27.3 SDK'
   exit 1
 fi
-printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+printf 'DEVELOPER_DIR=%s\nIOS_SDK_NAME=iphoneos%s\n' "$DEVELOPER_DIR" "$sdk" >> "$GITHUB_ENV"

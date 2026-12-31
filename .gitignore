@@ -33,3 +33,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+/ios/*.xcodeproj/
+/ios/Licenses/THIRD-PARTY-LICENSES.txt

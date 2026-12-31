@@ -43,6 +43,9 @@ class PackageMetadataTests(unittest.TestCase):
             self.assertIn(
                 "libx11 libxcb libxcursor libxi libxkbcommon mesa wayland", formula
             )
+            self.assertIn('doc.install File.join(source_root, "LICENSE")', formula)
+            self.assertIn('doc.install File.join(source_root, "THIRD-PARTY-NOTICES.md")', formula)
+            self.assertIn('doc.install File.join(source_root, "licenses")', formula)
             self.assertIn('formula_opt_lib(name)', formula)
             self.assertIn('LD_LIBRARY_PATH:', formula)
             self.assertIn('shell_output("#{bin}/devknx --version")', formula)
@@ -85,6 +88,14 @@ class PackageMetadataTests(unittest.TestCase):
             "libgl1", "libglx-mesa0", "libgl1-mesa-dri",
         }.issubset(dependencies))
         self.assertNotIn("<", metadata["extended-description"])
+        assets = {entry[0]: entry[1] for entry in metadata["assets"]}
+        for notice in (
+            "licenses/Inter-OFL.txt",
+            "licenses/InterMono-OFL.txt",
+            "licenses/THIRD-PARTY-LICENSES.txt",
+        ):
+            self.assertIn(notice, assets)
+            self.assertIn("usr/share/doc/devknx/", assets[notice])
 
 
 if __name__ == "__main__":

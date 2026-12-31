@@ -14,14 +14,21 @@ The hooks require `lefthook` and `gitleaks`; CI repeats their checks. The
 initial repository bootstrap was the only direct commit to `main`. Submit
 subsequent work through a pull request.
 
+The `justfile` provides the usual local gates. `just check` runs formatting,
+Clippy, tests, and dependency policy checks. `just fmt` applies formatting.
+These targets do not require the optional release licence generator.
+
 Before submitting a change, run:
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo nextest run --all-features --locked
-cargo deny check
+just check
 ```
+
+Release packages also carry full Rust crate licence texts generated from the
+locked dependency graph. With cargo-about 0.9.2 available, run `just licenses`
+to create the ignored local file `licenses/THIRD-PARTY-LICENSES.txt`. CI and
+the release workflow run the same generator and verify that the generated file
+is present in packaged outputs. Ordinary local builds do not need cargo-about.
 
 Substantial work is tracked against [the initiative plan](docs/plans/devknx.md).
 Its acceptance criteria are authoritative; issues record implementation state.

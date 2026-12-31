@@ -16,7 +16,16 @@ class PackageCliTests(unittest.TestCase):
         (self.root / "LICENSE").write_text("GPL test notice")
         (self.root / "THIRD-PARTY-NOTICES.md").write_text("Font test notice")
         (self.root / "licenses").mkdir()
-        (self.root / "licenses" / "OFL.txt").write_text("OFL test notice")
+        for notice in (
+            "Hack.txt",
+            "OFL-1.1.txt",
+            "UFL-1.0.txt",
+            "emoji-icon-font-MIT.txt",
+            "Inter-OFL.txt",
+            "InterMono-OFL.txt",
+            "THIRD-PARTY-LICENSES.txt",
+        ):
+            (self.root / "licenses" / notice).write_text(f"{notice} test notice")
         self.binary = self.root / "devknx"
         self.binary.write_bytes(b"\x7fELF\x02\x01" + b"\0" * 12 + (62).to_bytes(2, "little"))
 
@@ -26,9 +35,12 @@ class PackageCliTests(unittest.TestCase):
         self.assertEqual(first.read_bytes(), second.read_bytes())
         with tarfile.open(first) as archive:
             names = archive.getnames()
-        self.assertEqual(len(names), 4)
+        self.assertEqual(len(names), 10)
         self.assertTrue(any(name.endswith("/devknx") for name in names))
-        self.assertTrue(any(name.endswith("/licenses/OFL.txt") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/OFL-1.1.txt") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/Inter-OFL.txt") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/InterMono-OFL.txt") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/THIRD-PARTY-LICENSES.txt") for name in names))
 
     def test_zip_is_reproducible_and_complete(self):
         header = bytearray(72)
@@ -44,6 +56,9 @@ class PackageCliTests(unittest.TestCase):
             names = archive.namelist()
         self.assertTrue(any(name.endswith("/devknx.exe") for name in names))
         self.assertTrue(any(name.endswith("/THIRD-PARTY-NOTICES.md") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/Inter-OFL.txt") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/InterMono-OFL.txt") for name in names))
+        self.assertTrue(any(name.endswith("/licenses/THIRD-PARTY-LICENSES.txt") for name in names))
 
     def test_wrong_architecture_fails(self):
         with self.assertRaisesRegex(ValueError, "format does not match"):
@@ -52,6 +67,12 @@ class PackageCliTests(unittest.TestCase):
     def test_missing_notice_fails_without_archive(self):
         (self.root / "THIRD-PARTY-NOTICES.md").unlink()
         with self.assertRaisesRegex(ValueError, "missing licence notice"):
+            package(self.root, "v0.1.0", "x86_64-unknown-linux-gnu", self.binary, self.root / "a", 1700000000)
+        self.assertFalse((self.root / "a").exists())
+
+    def test_missing_generated_licence_fails_without_archive(self):
+        (self.root / "licenses" / "THIRD-PARTY-LICENSES.txt").unlink()
+        with self.assertRaisesRegex(ValueError, "THIRD-PARTY-LICENSES.txt"):
             package(self.root, "v0.1.0", "x86_64-unknown-linux-gnu", self.binary, self.root / "a", 1700000000)
         self.assertFalse((self.root / "a").exists())
 

@@ -17,6 +17,15 @@ import tarfile
 import tomllib
 import zipfile
 
+REQUIRED_LICENSES = (
+    "Hack.txt",
+    "OFL-1.1.txt",
+    "UFL-1.0.txt",
+    "emoji-icon-font-MIT.txt",
+    "Inter-OFL.txt",
+    "InterMono-OFL.txt",
+    "THIRD-PARTY-LICENSES.txt",
+)
 TARGETS = {
     "aarch64-apple-darwin": "tar.gz",
     "x86_64-unknown-linux-gnu": "tar.gz",
@@ -44,12 +53,15 @@ def files_for(root: pathlib.Path, binary: pathlib.Path, target: str) -> list[tup
         if not source.is_file() or not source.stat().st_size:
             raise ValueError(f"missing licence notice: {source}")
         result.append((relative, source.read_bytes(), 0o644))
-    licences = sorted((root / "licenses").glob("*"))
-    if not licences:
-        raise ValueError("missing embedded-font licences")
+    license_root = root / "licenses"
+    for name in REQUIRED_LICENSES:
+        source = license_root / name
+        if not source.is_file() or not source.stat().st_size:
+            raise ValueError(f"missing or empty licence notice: {source}")
+    licences = sorted(license_root.glob("*"))
     for source in licences:
         if not source.is_file() or not source.stat().st_size:
-            raise ValueError(f"invalid embedded-font licence: {source}")
+            raise ValueError(f"invalid licence notice: {source}")
         result.append((f"licenses/{source.name}", source.read_bytes(), 0o644))
     return result
 

@@ -36,3 +36,5 @@ Thumbs.db
 
 /ios/*.xcodeproj/
 /ios/Licenses/THIRD-PARTY-LICENSES.txt
+
+/licenses/THIRD-PARTY-LICENSES.txt

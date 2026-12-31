@@ -662,7 +662,10 @@ pub type DaemonControl =
 
 /// The daemon of the current user.
 #[must_use]
-#[cfg_attr(test, expect(dead_code, reason = "tests use a fake daemon instead"))]
+#[cfg_attr(
+    all(test, not(all(feature = "gui", target_os = "macos"))),
+    expect(dead_code, reason = "tests use a fake daemon instead")
+)]
 pub fn daemon_control() -> DaemonControl {
     Arc::new(|request| match request {
         DaemonRequest::View => daemon_view(),
@@ -676,7 +679,10 @@ pub fn daemon_control() -> DaemonControl {
     })
 }
 
-#[cfg_attr(test, expect(dead_code, reason = "tests use a fake daemon instead"))]
+#[cfg_attr(
+    all(test, not(all(feature = "gui", target_os = "macos"))),
+    expect(dead_code, reason = "tests use a fake daemon instead")
+)]
 fn daemon_view() -> Result<Option<DaemonView>, String> {
     let sessions = match control_request(ControlRequest::List) {
         Ok(ControlResponse::Sessions { sessions }) => sessions,
@@ -700,7 +706,10 @@ fn daemon_view() -> Result<Option<DaemonView>, String> {
     }))
 }
 
-#[cfg_attr(test, expect(dead_code, reason = "tests use a fake daemon instead"))]
+#[cfg_attr(
+    all(test, not(all(feature = "gui", target_os = "macos"))),
+    expect(dead_code, reason = "tests use a fake daemon instead")
+)]
 fn daemon_absent(error: &io::Error) -> bool {
     matches!(
         error.kind(),
@@ -831,7 +840,10 @@ pub type CaptureControl =
 /// Nothing here starts a daemon: a capture is cleared by the session that
 /// records it, so without a daemon there is nothing to ask.
 #[must_use]
-#[cfg_attr(test, expect(dead_code, reason = "tests use a fake daemon instead"))]
+#[cfg_attr(
+    all(test, not(all(feature = "gui", target_os = "macos"))),
+    expect(dead_code, reason = "tests use a fake daemon instead")
+)]
 pub fn capture_control() -> CaptureControl {
     Arc::new(|database, request| {
         let database = database.to_path_buf();

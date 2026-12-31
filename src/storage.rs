@@ -541,6 +541,43 @@ impl CaptureStore {
             })?)
     }
 
+    /// Return the current project groups in address order for a group browser.
+    ///
+    /// # Errors
+    ///
+    /// Reports invalid project metadata and storage failures.
+    pub fn project_groups(&self) -> Result<Vec<EtsGroup>, StorageError> {
+        let Some(revision) = self.ets_revision()? else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.connection.prepare(
+            "SELECT address_raw, entry_json FROM ets_groups WHERE revision=?1 ORDER BY address_raw",
+        )?;
+        let mut rows = stmt.query(params![revision])?;
+        let mut groups = Vec::new();
+        while let Some(row) = rows.next()? {
+            let raw: u16 = row.get(0)?;
+            let corrupt = |reason: String| StorageError::CorruptEtsGroup {
+                revision,
+                address_raw: raw,
+                reason,
+            };
+            let group: EtsGroup = serde_json::from_str(&row.get::<_, String>(1)?)
+                .map_err(|e| corrupt(e.to_string()))?;
+            if group.address_raw != raw
+                || parse_group_address(&group.notation)
+                    .map_err(|e| corrupt(e.to_string()))?
+                    .raw()
+                    != raw
+                || group.dpts.iter().any(|dpt| parse_dpt(dpt).is_err())
+            {
+                return Err(corrupt("invalid project group".into()));
+            }
+            groups.push(group);
+        }
+        Ok(groups)
+    }
+
     /// Look up the active ETS metadata by canonical group address.
     ///
     /// # Errors
@@ -643,6 +680,28 @@ impl CaptureStore {
         after: i64,
         limit: NonZeroU32,
     ) -> Result<Vec<OperationAuditEntry>, StorageError> {
+        self.audit_page(after, limit, false)
+    }
+
+    /// Successful typed writes, newest first, before an exclusive audit ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid bounds or unreadable audit data.
+    pub fn sent_before(
+        &self,
+        before: i64,
+        limit: NonZeroU32,
+    ) -> Result<Vec<OperationAuditEntry>, StorageError> {
+        self.audit_page(before, limit, true)
+    }
+
+    fn audit_page(
+        &self,
+        after: i64,
+        limit: NonZeroU32,
+        sent: bool,
+    ) -> Result<Vec<OperationAuditEntry>, StorageError> {
         if after < 0 {
             return Err(StorageError::InvalidCursor(after));
         }
@@ -652,10 +711,14 @@ impl CaptureStore {
         if schema_version(&self.connection)? < 4 {
             return Ok(Vec::new());
         }
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare(if sent {
             "SELECT id, started_at_ms, origin, kind, address_raw, dpt, raw_cemi, status, detail
-             FROM operation_audit WHERE id > ?1 ORDER BY id LIMIT ?2",
-        )?;
+             FROM operation_audit WHERE id < ?1 AND status = 'transmitted' AND kind = 'typed_write'
+             ORDER BY id DESC LIMIT ?2"
+        } else {
+            "SELECT id, started_at_ms, origin, kind, address_raw, dpt, raw_cemi, status, detail
+             FROM operation_audit WHERE id > ?1 ORDER BY id LIMIT ?2"
+        })?;
         let rows = statement.query_map(params![after, limit.get()], |row| {
             let raw: Vec<u8> = row.get(6)?;
             let address_raw: i64 = row.get(4)?;

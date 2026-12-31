@@ -8,8 +8,6 @@
     <string>devknx</string>
     <key>CFBundleExecutable</key>
     <string>devknx</string>
-    <key>CFBundleIconFile</key>
-    <string>devknx</string>
     <key>CFBundleIdentifier</key>
     <string>cc.metaneutrons.devknx</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -22,6 +20,8 @@
     <string>0.0.0</string>
     <key>CFBundleVersion</key>
     <string>0</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>devknx searches for KNX gateways on your local network and connects to the gateway you select.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>LSMinimumSystemVersion</key>

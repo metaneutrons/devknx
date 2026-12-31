@@ -22,6 +22,20 @@ if [[ $version != "$manifest_version" ]]; then
   echo "Tag version $version does not match Cargo.toml $manifest_version" >&2
   exit 1
 fi
+for notice in \
+  licenses/Hack.txt \
+  licenses/OFL-1.1.txt \
+  licenses/UFL-1.0.txt \
+  licenses/emoji-icon-font-MIT.txt \
+  licenses/Inter-OFL.txt \
+  licenses/InterMono-OFL.txt \
+  licenses/THIRD-PARTY-LICENSES.txt; do
+  if [[ ! -s $notice ]]; then
+    echo "Required licence notice is missing or empty: $notice" >&2
+    echo 'Generate the crate notices with scripts/release/generate-licenses.sh.' >&2
+    exit 1
+  fi
+done
 if [[ ! -x target/release/devknx ]]; then
   echo 'Native release binary is missing.' >&2
   exit 1

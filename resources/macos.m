@@ -243,7 +243,9 @@ void devknx_init_macos_app(const char *version, const uint8_t *icon, size_t icon
         [[NSProcessInfo processInfo] setProcessName:@"devknx"];
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
-        if (icon && icon_len) {
+        // AppKit selects the bundled Icon Composer appearance. Only a bare
+        // executable needs the embedded PNG.
+        if (![[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleIconName"] && icon && icon_len) {
             app_icon = [[NSImage alloc] initWithData:[NSData dataWithBytes:icon length:icon_len]];
             if (app_icon) [app setApplicationIconImage:app_icon];
         }
@@ -331,4 +333,14 @@ void devknx_init_macos_app(const char *version, const uint8_t *icon, size_t icon
         [app setHelpMenu:help];
         add_item(help, @"devknx Documentation", @selector(openHelp:), @"?", menu_handler, NSEventModifierFlagCommand);
     }
+}
+
+// Called on the main thread by the SwiftUI application menu.
+bool monitor_updates(bool check) {
+    initialize_sparkle_updater();
+    id controller = sparkle_updater_controller;
+    if (check && controller) {
+        ((void (*)(id, SEL, id))objc_msgSend)(controller, NSSelectorFromString(@"checkForUpdates:"), nil);
+    }
+    return controller != nil;
 }

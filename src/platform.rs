@@ -7,7 +7,7 @@
 /// Do not create a graphics surface there. Interactive RDP sessions are fine.
 #[cfg(windows)]
 #[allow(unsafe_code)]
-pub(crate) fn in_service_session() -> bool {
+pub fn in_service_session() -> bool {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn ProcessIdToSessionId(process_id: u32, session_id: *mut u32) -> i32;
